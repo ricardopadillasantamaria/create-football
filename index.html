@@ -5243,12 +5243,10 @@ function langCard(){const cur=window.cfLang?window.cfLang():'en';
   return'<div class="set"><h3>Idioma</h3><div class="chips">'+[['en','English',en],['es','Español',es]].map(x=>'<button class="chip" style="gap:8px" data-lang="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[2]+x[1]+'</button>').join('')+'</div></div>'}
 function vSettings(){const sp=[[1,'Tiempo real','Un partido dura casi 2 horas, con descanso.'],[5,'×5','Un partido dura unos 22 minutos.'],[10,'×10','Un partido dura unos 11 minutos.'],[30,'×30','Un partido dura unos 4 minutos.'],[60,'×60','Un partido dura unos 2 minutos.']],cur=S.settings.speed,th=S.settings.theme;
   return'<h1 class="pagetitle">Ajustes</h1>'
-  +setGroup('cuenta','Mi cuenta','Sesión, guardado y cambiar de móvil',pfCard()+(PF&&!PF.g?'':cloudCard())+(window.cfTxCard?cfTxCard():''))
-  +setGroup('juego','Partidos','Velocidad del reloj y Balón de Oro','<div class="set"><h3>Velocidad del reloj</h3><div class="stack" style="gap:8px">'+sp.map(x=>'<button class="pick" role="radio" aria-checked="'+(cur===x[0])+'" data-act="speed" data-n="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>'+bdsCard())
-  +setGroup('vista','Aspecto e idioma','Idioma, tema, colores y escudos',langCard()+'<div class="set"><h3>Tema</h3><div class="chips" style="padding-block:0">'+[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(x=>'<button class="chip" aria-pressed="'+(th===x[0])+'" data-act="theme" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>'+zcCard()+crCard())
-  +setGroup('avisos','Avisos y noticias','Notificaciones y fotos',ntfCard()+fotoCard())
-  +setGroup('datos','Espacio y borrado','Memoria, partidos antiguos y borrar todo',memCard()+archCard()+'<div class="set"><h3>Empezar de cero</h3><p class="hint">Borra torneos, partidos y equipos propios.</p><div class="act" style="margin:0"><button class="btn danger sm" data-act="reset">Borrar todo</button></div></div>')
-  +setGroup('ayuda','Ayuda e instalación','Cómo funciona y cómo instalar la app',(window.cfInstallCard?cfInstallCard():'')+'<div class="set"><h3>Cómo funciona</h3><p class="hint">Cada partido tiene un guion aleatorio de goles, descanso y tiempo añadido según el nivel de los equipos. El reloj avanza solo, aunque cierres la app: al volver verás lo que ha pasado. Puedes tocar un partido y editar su hora o su resultado.</p><p class="hint">Para tenerla como app: en Chrome abre el menú y pulsa "Añadir a la pantalla de inicio".</p></div>')}
+  +langCard()+pfCard()+(PF&&!PF.g?'':cloudCard())+(window.cfTxCard?cfTxCard():'')
+  +'<div class="set"><h3>Velocidad del reloj</h3>'+speedChips()+'</div>'
+  +'<div class="set"><h3>Tema</h3><div class="chips" style="padding-block:0">'+[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(x=>'<button class="chip" aria-pressed="'+(th===x[0])+'" data-act="theme" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>'
+  +setGroup('mas','Más ajustes','Avisos, fotos, escudos, memoria y ayuda',ntfCard()+fotoCard()+crCard()+zcCard()+bdsCard()+memCard()+archCard()+(window.cfInstallCard?cfInstallCard():'')+'<div class="set"><h3>Cómo funciona</h3><p class="hint">Cada partido tiene un guion aleatorio de goles, descanso y tiempo añadido según el nivel de los equipos. El reloj avanza solo, aunque cierres la app: al volver verás lo que ha pasado. Puedes tocar un partido y editar su hora o su resultado.</p><p class="hint">Para tenerla como app: en Chrome abre el menú y pulsa "Añadir a la pantalla de inicio".</p></div>'+'<div class="set"><h3>Empezar de cero</h3><p class="hint">Borra torneos, partidos y equipos propios.</p><div class="act" style="margin:0"><button class="btn danger sm" data-act="reset">Borrar todo</button></div></div>')}
 const SET_OPEN=new Set();
 function setGroup(id,title,sub,body){return'<details class="sgrp" data-sg="'+id+'"'+(SET_OPEN.has(id)?' open':'')+'><summary><span><b>'+title+'</b><small>'+sub+'</small></span></summary>'+body+'</details>'}
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.sg)d.open?SET_OPEN.add(d.dataset.sg):SET_OPEN.delete(d.dataset.sg)},true);
@@ -6599,13 +6597,7 @@ function ntfSys(title,body,tag,mid,side,vib){try{if(!(ntfCfg().sys&&window.Notif
       if(reg)await reg.showNotification(title,o);else new Notification(title,o)})().catch(e=>console.warn(e));
     return true}catch(e){return false}}
 function ntfShow(mid,title,body,kind,side){const c=ntfCfg();
-  if(ntfSys(title,body,mid+kind+Date.now(),mid,side,c.snd?(kind==='g'?[90,50,90]:[50]):null))return;
-  const box=ntfBox(),el=document.createElement('button');el.className='ntfi '+kind;el.dataset.act='nf-open';el.dataset.id=mid;
-  el.innerHTML='<span class="ni">'+({inj:'✚',lu:'📋',ko:'▶',g:'⚽',ht:'⏸',h2:'▶',r:'<i class="cd r"></i>',y:'<i class="cd y"></i>',ft:'🏁'}[kind]||'•')+'</span><span class="nt"><b>'+esc(title)+'</b>'+(body?'<small>'+esc(body)+'</small>':'')+'</span>';
-  box.prepend(el);while(box.children.length>3)box.lastChild.remove();
-  requestAnimationFrame(()=>el.classList.add('on'));
-  setTimeout(()=>{el.classList.remove('on');setTimeout(()=>el.remove(),300)},6500);
-  if(c.snd)ntfBeep(kind==='g');try{if(navigator.vibrate)navigator.vibrate(kind==='g'?[90,50,90]:50)}catch(e){}}
+  ntfSys(title,body,mid+kind+Date.now(),mid,side,c.snd?(kind==='g'?[90,50,90]:[50]):null)}
 function ntfScan(){const c=ntfCfg();if(!c.on&&!NST.size&&false)return;const now=Date.now();
   for(const m of S.matches){let st=NST.get(m.id);
     if(st&&st.done)continue;
@@ -6635,15 +6627,14 @@ function ntfScan(){const c=ntfCfg();if(!c.on&&!NST.size&&false)return;const now=
     if(!st.h2&&(ph.half===2||fin)){st.h2=1;if(watch&&c.h2&&ph.half===2)ntfShow(m.id,'▶ Comienza la 2ª parte',line(ph.p)+(comp?'\n'+comp:''),'h2')}
     if(fin&&!st.ft){st.ft=1;if(watch&&c.ft)ntfShow(m.id,'🏁 Final del partido',line(1e9)+(comp?'\n'+comp:''),'ft');NST.set(m.id,{done:1})}}}
 function comp_(id){const x=comp(id);return x?compTitle(x):''}
-function ntfCard(){const c=ntfCfg(),sup=typeof Notification!=='undefined',perm=sup?Notification.permission:'no';
-  const tg=(k,l)=>'<button class="chip" aria-pressed="'+!!c[k]+'" data-act="nf-t" data-k="'+k+'">'+l+'</button>';
-  return'<div class="set"><h3>Notificaciones de partidos</h3><button class="pick" role="switch" aria-checked="'+c.on+'" data-act="nf-t" data-k="on"><b>Avisos de partidos</b><small>'+(c.on?'Activados: te aviso con un banner arriba.':'Desactivados.')+'</small></button>'
-  +(c.on?'<p class="hint" style="margin:10px 0 6px">Qué quieres que te avise</p><div class="dvch">'+NTY.map(x=>tg(x[0],x[1])).join('')+'</div>'
-  +'<p class="hint" style="margin:12px 0 6px">De qué partidos</p><div class="dvch"><button class="chip" aria-pressed="'+(c.scope==='all')+'" data-act="nf-scope" data-v="all">Todos</button><button class="chip" aria-pressed="'+(c.scope==='fav')+'" data-act="nf-scope" data-v="fav">Solo mis equipos ('+c.fav.length+')</button></div>'
-  +(c.scope==='fav'?'<p class="hint" style="margin-top:6px">Sigue equipos con la campana de la página de cada equipo.</p>':'')
-  +'<div class="dvch" style="margin-top:12px">'+tg('snd','Sonido y vibración')+'</div>'
-  +'<div class="act" style="margin:12px 0 0"><button class="btn sec sm" data-act="nf-test">Probar aviso</button>'+(sup&&(perm!=='granted'||!c.sys)?'<button class="btn sec sm" data-act="nf-sys">Avisos en el móvil</button>':'')+'</div>'
-  +'<p class="hint" style="margin-top:8px">'+(perm==='granted'&&c.sys?'Avisos del móvil activados: te llegan a las notificaciones del teléfono. ':sup?'':'Este navegador no permite avisos del sistema. ')+'Los avisos solo llegan mientras la app está abierta (aunque sea en segundo plano); si la cierras del todo, al volver verás lo ocurrido pero no se avisa de lo pasado.</p>':'')+'</div>'}
+function ntfCard(){const c=ntfCfg(),sup=typeof Notification!=='undefined',ok=sup&&Notification.permission==='granted'&&c.sys;
+  const row=(k,l)=>'<button class="pick" role="switch" aria-checked="'+!!c[k]+'" data-act="nf-t" data-k="'+k+'"><b>'+l+'</b><small>'+(c[k]?'✅ Te llega':'🚫 No te llega')+'</small></button>';
+  return'<div class="set"><h3>Notificaciones de partidos</h3>'+row('on','Todos los avisos')
+  +(c.on?'<p class="hint">Toca las que no quieras recibir.</p><div class="stack" style="gap:6px">'+NTY.map(x=>row(x[0],x[1])).join('')+row('snd','Vibración')+'</div>'
+  +'<p class="hint">De qué partidos</p><div class="dvch"><button class="chip" aria-pressed="'+(c.scope==='all')+'" data-act="nf-scope" data-v="all">Todos</button><button class="chip" aria-pressed="'+(c.scope==='fav')+'" data-act="nf-scope" data-v="fav">Solo mis equipos ('+c.fav.length+')</button></div>'
+  +(c.scope==='fav'?'<p class="hint">Sigue equipos con la campana de la página de cada equipo.</p>':'')
+  +'<button class="btn pri" data-act="nf-test">Probar notificación</button>'
+  +'<p class="hint">'+(ok?'Las notificaciones del móvil están activadas. ':'Pulsa Probar y acepta el permiso para recibirlas en el móvil. ')+'Solo llegan con la app abierta o en segundo plano.</p>':'')+'</div>'}
 function ntfFavBtn(t){if(ONL)return'';const f=ntfCfg().fav.includes(t.id);return'<button class="ib'+(f?' fav':'')+'" data-act="nf-fav" data-id="'+t.id+'" aria-pressed="'+f+'" aria-label="'+(f?'Dejar de seguir':'Seguir equipo')+'">'+ic('bell')+'</button>'}
 /* ===== noticias, mercado de fichajes y premios ===== */
 const NWMAX=220,NWT={of:['Fichaje oficial','of'],ru:['Rumor','ru'],mt:['Partido','mt'],pr:['Premios','pr'],mk:['Mercado','mk'],ca:['Carrera','mk']};
@@ -10624,7 +10615,9 @@ ttab(el){curTop().tab=el.dataset.t;render()},
 player(el){openPlayer(el.dataset.id)},
 'pl-new'(el){openPlayerEdit(null,el.dataset.id)},
 'pl-edit'(el){openPlayerEdit(el.dataset.id)},
-'nf-t'(el){const k=el.dataset.k;ntfSet(k,!ntfCfg()[k]);if(k==='on'&&!NST.size)ntfScan();render()},'nf-scope'(el){ntfSet('scope',el.dataset.v);render()},'nf-fav'(el){const c=ntfCfg(),id=el.dataset.id,l=c.fav.includes(id)?c.fav.filter(x=>x!==id):c.fav.concat(id);ntfSet('fav',l);if(!c.on)ntfSet('on',true);toast(l.includes(id)?'Siguiendo a '+tn(id):'Ya no sigues a '+tn(id));render()},'nf-open'(el){el.remove();go({v:'match',id:el.dataset.id,tab:'i'})},'nf-test'(){ntfShow('x','Resultado RMA 1-0 FCB','⚽ Vinícius (RMA) 23\'','g')},'nf-sys'(){try{Promise.resolve(Notification.requestPermission()).then(r=>{if(r==='granted'){ntfSet('sys',true);const ok=ntfSys('⚽ ¡GOL! 23\'','Así te llegarán los avisos','prueba');toast(ok?'Avisos del móvil activados':'Permiso dado, pero este móvil no deja mostrarlos desde aquí')}else toast('Este navegador no deja activar avisos del móvil desde aquí');render()}).catch(()=>toast('No disponible aquí'))}catch(e){toast('No disponible aquí')}},'lt'(el){UI.lt=el.dataset.v;render()},'fc-open'(el){openFace(el.dataset.id)},'fm-t'(el){const k=el.dataset.k,z=fmSet();z.has(k)?z.delete(k):z.add(k);render()},'fc-tab'(el){if(FE){FE.tab=el.dataset.v;fcDraw()}},'fc-set'(el){if(!FE)return;FE.fc[el.dataset.k]=+el.dataset.v;fcDraw()},'fc-rnd'(){if(!FE)return;FE.fc=faceRandom();fcDraw()},'fc-auto'(){fcSave(true)},'fc-save'(){fcSave(false)},
+'nf-t'(el){const k=el.dataset.k;ntfSet(k,!ntfCfg()[k]);if(k==='on'&&!NST.size)ntfScan();render()},'nf-scope'(el){ntfSet('scope',el.dataset.v);render()},'nf-fav'(el){const c=ntfCfg(),id=el.dataset.id,l=c.fav.includes(id)?c.fav.filter(x=>x!==id):c.fav.concat(id);ntfSet('fav',l);if(!c.on)ntfSet('on',true);toast(l.includes(id)?'Siguiendo a '+tn(id):'Ya no sigues a '+tn(id));render()},'nf-open'(el){el.remove();go({v:'match',id:el.dataset.id,tab:'i'})},'nf-test'(){const go=()=>ntfShow('x','Resultado RMA 1-0 FCB','⚽ Vinícius (RMA) 23\'','g');
+  if(typeof Notification==='undefined')return toast('Este navegador no permite notificaciones');
+  try{Promise.resolve(Notification.requestPermission()).then(r=>{if(r==='granted'){ntfSet('sys',true);go()}else toast('Permite las notificaciones en los ajustes del móvil');render()}).catch(()=>toast('No disponible aquí'))}catch(e){toast('No disponible aquí')}},'nf-sys'(){try{Promise.resolve(Notification.requestPermission()).then(r=>{if(r==='granted'){ntfSet('sys',true);const ok=ntfSys('⚽ ¡GOL! 23\'','Así te llegarán los avisos','prueba');toast(ok?'Avisos del móvil activados':'Permiso dado, pero este móvil no deja mostrarlos desde aquí')}else toast('Este navegador no deja activar avisos del móvil desde aquí');render()}).catch(()=>toast('No disponible aquí'))}catch(e){toast('No disponible aquí')}},'lt'(el){UI.lt=el.dataset.v;render()},'fc-open'(el){openFace(el.dataset.id)},'fm-t'(el){const k=el.dataset.k,z=fmSet();z.has(k)?z.delete(k):z.add(k);render()},'fc-tab'(el){if(FE){FE.tab=el.dataset.v;fcDraw()}},'fc-set'(el){if(!FE)return;FE.fc[el.dataset.k]=+el.dataset.v;fcDraw()},'fc-rnd'(){if(!FE)return;FE.fc=faceRandom();fcDraw()},'fc-auto'(){fcSave(true)},'fc-save'(){fcSave(false)},
 'pl-save'(){savePlayer()},
 'pl-del'(el){if(!PE.del){PE.del=true;el.textContent='Toca otra vez para borrar';return}deletePlayer()},
 'pl-noimg'(){PE.img='';PE.imgO='';$('#plPrev').innerHTML=plAv({n:$('#pName').value||'?'},team(PE.tid),72)},
@@ -12287,6 +12280,13 @@ Copia de seguridad|Backup
 Tus datos se guardan en este navegador. Copia el código para llevarlos a otro móvil o recuperarlos.|Your data is saved in this browser. Copy the code to move it to another phone or restore it.
 Exportar o importar|Export or import
 Mi cuenta|My account
+Todos los avisos|All alerts
+Toca las que no quieras recibir.|Tap the ones you don't want.
+✅ Te llega|✅ On
+🚫 No te llega|🚫 Off
+Probar notificación|Test notification
+Más ajustes|More settings
+Avisos, fotos, escudos, memoria y ayuda|Alerts, photos, crests, memory and help
 Sesión, guardado y cambiar de móvil|Sign-in, saving and changing phones
 Partidos|Matches
 Velocidad del reloj y Balón de Oro|Clock speed and Ballon d'Or
