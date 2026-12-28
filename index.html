@@ -13062,7 +13062,10 @@ addEventListener('click',e=>{if(block&&e.target.closest&&e.target.closest('#ntf'
 <div id="cfIns" hidden role="dialog" aria-modal="true" aria-labelledby="cfInsT"><div class="box"><img src="icon-192.png" alt="Create Football"><h2 id="cfInsT">¿Quieres instalar la app?</h2><p id="cfInsP">Juega a pantalla completa y ábrela desde tu inicio.</p><button class="ok" data-cf="install">Instalar</button><button data-cf="no">Ahora no</button></div></div>
 <script>(function(){
 var box=document.getElementById('cfIns'),txt=document.getElementById('cfInsP');
-function installed(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.cfDone===true}
+function app(){return ['standalone','fullscreen','minimal-ui','window-controls-overlay'].some(function(m){return matchMedia('(display-mode: '+m+')').matches&&!(m==='fullscreen'&&document.fullscreenElement)})||navigator.standalone===true}
+function mark(v){try{v?localStorage.setItem('cf.inst','1'):localStorage.removeItem('cf.inst')}catch(e){}}
+function installed(){if(app()){mark(true);return true}if(window.cfPrompt){mark(false);return false}try{if(localStorage.getItem('cf.inst'))return true}catch(e){}return window.cfDone===true}
+installed();
 window.cfInstallCard=function(){return installed()?'':'<div class="set"><h3>Instalar app</h3><button class="pick" data-cf="open"><b>Instalar app</b><small>Juega a pantalla completa y ábrela desde tu inicio.</small></button></div>'};
 function show(){if(installed())return;txt.textContent='Juega a pantalla completa y ábrela desde tu inicio.';box.hidden=false}
 function install(){
@@ -13071,7 +13074,7 @@ function install(){
   box.hidden=true;window.cfPrompt=null;p.prompt();
 }
 addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-cf]');if(!b)return;var a=b.getAttribute('data-cf');if(a==='no')box.hidden=true;else install()},true);
-addEventListener('appinstalled',function(){window.cfDone=true;box.hidden=true});
+addEventListener('appinstalled',function(){window.cfDone=true;mark(true);box.hidden=true});
 setTimeout(show,4000);setInterval(show,40*60*1000);
 })();</script>
 <style>
