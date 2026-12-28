@@ -219,6 +219,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .empty h2{font-size:24px;letter-spacing:-.02em}
 .set{background:var(--surface);border-radius:20px;padding:16px;margin-block:12px;display:flex;flex-direction:column;gap:12px}
 .set h3{font-size:16px}
+.sgrp{background:var(--surface);border-radius:20px;margin-block:10px;padding:0 16px}
+.sgrp summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;cursor:pointer;list-style:none}
+.sgrp summary::-webkit-details-marker{display:none}
+.sgrp summary b{display:block;font-size:17px}.sgrp summary small{display:block;opacity:.7;font-size:13px}
+.sgrp summary::after{content:'+';font-size:24px;line-height:1}.sgrp[open] summary::after{content:'−'}
+.sgrp .set{background:none;border-radius:0;margin:0;padding:16px 0;border-top:1px solid var(--line)}
 .prev{display:flex;align-items:center;gap:14px}
 .pick{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;width:100%}
 .pick[aria-checked=true]{border-color:var(--accent);background:var(--accent-soft)}
@@ -5236,10 +5242,16 @@ function langCard(){const cur=window.cfLang?window.cfLang():'en';
   const en='<svg viewBox="0 0 60 40" width="30" height="20" aria-hidden="true"><path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="M0 0l60 40M60 0L0 40"/><path stroke="#c8102e" stroke-width="3" d="M0 0l60 40M60 0L0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#c8102e" stroke-width="8" d="M30 0v40M0 20h60"/></svg>';
   return'<div class="set"><h3>Idioma</h3><div class="chips">'+[['en','English',en],['es','Español',es]].map(x=>'<button class="chip" style="gap:8px" data-lang="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[2]+x[1]+'</button>').join('')+'</div></div>'}
 function vSettings(){const sp=[[1,'Tiempo real','Un partido dura casi 2 horas, con descanso.'],[5,'×5','Un partido dura unos 22 minutos.'],[10,'×10','Un partido dura unos 11 minutos.'],[30,'×30','Un partido dura unos 4 minutos.'],[60,'×60','Un partido dura unos 2 minutos.']],cur=S.settings.speed,th=S.settings.theme;
-  return'<h1 class="pagetitle">Ajustes</h1>'+(window.cfTxCard?cfTxCard():'')+(window.cfInstallCard?cfInstallCard():'')+langCard()+pfCard()+(PF&&!PF.g?'':cloudCard())+memCard()+archCard()+bdsCard()+'<div class="set"><h3>Velocidad del reloj</h3><div class="stack" style="gap:8px">'+sp.map(x=>'<button class="pick" role="radio" aria-checked="'+(cur===x[0])+'" data-act="speed" data-n="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>'
-  +ntfCard()+fotoCard()+crCard()+'<div class="set"><h3>Tema</h3><div class="chips" style="padding-block:0">'+[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(x=>'<button class="chip" aria-pressed="'+(th===x[0])+'" data-act="theme" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>'+zcCard()
-  +'<div class="set"><h3>Copia de seguridad</h3><p class="hint">Tus datos se guardan en este navegador. Copia el código para llevarlos a otro móvil o recuperarlos.</p><div class="act" style="margin:0"><button class="btn sec sm" data-act="backup">Exportar o importar</button><button class="btn danger sm" data-act="reset">Borrar todo</button></div></div>'
-  +'<div class="set"><h3>Cómo funciona</h3><p class="hint">Cada partido tiene un guion aleatorio de goles, descanso y tiempo añadido según el nivel de los equipos. El reloj avanza solo, aunque cierres la app: al volver verás lo que ha pasado. Puedes tocar un partido y editar su hora o su resultado.</p><p class="hint">Para tenerla como app: en Chrome abre el menú y pulsa "Añadir a la pantalla de inicio".</p></div>'}
+  return'<h1 class="pagetitle">Ajustes</h1>'
+  +setGroup('cuenta','Mi cuenta','Sesión, guardado y cambiar de móvil',pfCard()+(PF&&!PF.g?'':cloudCard())+(window.cfTxCard?cfTxCard():''))
+  +setGroup('juego','Partidos','Velocidad del reloj y Balón de Oro','<div class="set"><h3>Velocidad del reloj</h3><div class="stack" style="gap:8px">'+sp.map(x=>'<button class="pick" role="radio" aria-checked="'+(cur===x[0])+'" data-act="speed" data-n="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>'+bdsCard())
+  +setGroup('vista','Aspecto e idioma','Idioma, tema, colores y escudos',langCard()+'<div class="set"><h3>Tema</h3><div class="chips" style="padding-block:0">'+[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(x=>'<button class="chip" aria-pressed="'+(th===x[0])+'" data-act="theme" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>'+zcCard()+crCard())
+  +setGroup('avisos','Avisos y noticias','Notificaciones y fotos',ntfCard()+fotoCard())
+  +setGroup('datos','Espacio y borrado','Memoria, partidos antiguos y borrar todo',memCard()+archCard()+'<div class="set"><h3>Empezar de cero</h3><p class="hint">Borra torneos, partidos y equipos propios.</p><div class="act" style="margin:0"><button class="btn danger sm" data-act="reset">Borrar todo</button></div></div>')
+  +setGroup('ayuda','Ayuda e instalación','Cómo funciona y cómo instalar la app',(window.cfInstallCard?cfInstallCard():'')+'<div class="set"><h3>Cómo funciona</h3><p class="hint">Cada partido tiene un guion aleatorio de goles, descanso y tiempo añadido según el nivel de los equipos. El reloj avanza solo, aunque cierres la app: al volver verás lo que ha pasado. Puedes tocar un partido y editar su hora o su resultado.</p><p class="hint">Para tenerla como app: en Chrome abre el menú y pulsa "Añadir a la pantalla de inicio".</p></div>')}
+const SET_OPEN=new Set();
+function setGroup(id,title,sub,body){return'<details class="sgrp" data-sg="'+id+'"'+(SET_OPEN.has(id)?' open':'')+'><summary><span><b>'+title+'</b><small>'+sub+'</small></span></summary>'+body+'</details>'}
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.sg)d.open?SET_OPEN.add(d.dataset.sg):SET_OPEN.delete(d.dataset.sg)},true);
 
 /* ---------- hojas: nuevo torneo ---------- */
 /* zonas por defecto de cada división: [Champions, Europa, Conference, descensos] */
@@ -5398,8 +5410,6 @@ function openNewSeason(sid){const s=sysOf(sid);if(!s)return;const last=s.seasons
   +'<div class="sbar"><button class="btn pri" data-act="ns-go">Empezar temporada</button></div>')}
 function openDelSys(id){const s=sysOf(id);if(!s)return;ME={sid:id};openSheet(sheetHead(s.cup?'Borrar torneo':'Borrar liga')+'<p>¿Borrar "'+esc(s.name)+'" con todas sus temporadas y partidos?</p><div class="act"><button class="btn danger" data-act="delsys-do">Borrar liga</button><button class="btn sec" data-act="close">Cancelar</button></div>')}
 
-/* ---------- copia de seguridad ---------- */
-function openBackup(){openSheet(sheetHead('Copia de seguridad')+'<div class="field"><label for="bk">Código de tus datos</label><textarea id="bk" rows="8" spellcheck="false">'+esc(JSON.stringify(S))+'</textarea></div><div class="act" style="margin:0"><button class="btn sec sm" data-act="bk-copy">Copiar</button><button class="btn pri sm" data-act="bk-import">Importar este código</button></div><p class="hint" style="margin-top:10px">Para importar, pega aquí un código copiado antes y pulsa Importar. Reemplaza lo que tienes ahora.</p>',true)}
 function openReset(){openSheet(sheetHead('Borrar todo')+'<p>Se borrarán torneos, partidos y equipos propios. Volverás a empezar con el torneo de ejemplo.</p><div class="act"><button class="btn danger" data-act="reset-do">Sí, borrar todo</button><button class="btn sec" data-act="close">Cancelar</button></div>')}
 function openDelComp(id){const c=comp(id);if(!c)return;ME={cid:id};openSheet(sheetHead('Borrar torneo')+'<p>¿Borrar "'+esc(c.name)+'" y todos sus partidos?</p><div class="act"><button class="btn danger" data-act="delcomp-do">Borrar torneo</button><button class="btn sec" data-act="close">Cancelar</button></div>')}
 
@@ -10724,10 +10734,6 @@ rc(el){curTop().rc=el.dataset.v==='1';render()},
 delcomp(){openDelComp(curTop().id)},
 'delcomp-do'(){const id=ME.cid;closeSheet();NAV.stack=[];delComp(id);wdCheck();NAV.tab='comps';render();toast('Torneo borrado')},
 /* ajustes */
-backup(){openBackup()},
-'bk-copy'(){const t=$('#bk');t.select();let ok=false;try{navigator.clipboard.writeText(t.value).then(()=>toast('Copiado'),()=>{});ok=true}catch(e){}if(!ok)toast('Selecciona el texto y cópialo')},
-'bk-import'(){try{const o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.teams)||!Array.isArray(o.comps)||!Array.isArray(o.matches))throw 0;
-  o.settings=Object.assign({speed:10,theme:'auto'},o.settings);const old=S;S=migrate(o);adopt(old);PLC.clear();reindex();applyTheme();persist();closeSheet();NAV.stack=[];render();toast('Datos importados')}catch(e){toast('Ese código no es válido')}},
 reset(){openReset()},
 'arch-set'(el){closeSheet();archSet(+el.dataset.v)},
 'arch-go'(){archGo()},
@@ -12280,6 +12286,26 @@ Claro|Light
 Copia de seguridad|Backup
 Tus datos se guardan en este navegador. Copia el código para llevarlos a otro móvil o recuperarlos.|Your data is saved in this browser. Copy the code to move it to another phone or restore it.
 Exportar o importar|Export or import
+Mi cuenta|My account
+Sesión, guardado y cambiar de móvil|Sign-in, saving and changing phones
+Partidos|Matches
+Velocidad del reloj y Balón de Oro|Clock speed and Ballon d'Or
+Aspecto e idioma|Look and language
+Idioma, tema, colores y escudos|Language, theme, colours and crests
+Avisos y noticias|Alerts and news
+Notificaciones y fotos|Notifications and photos
+Espacio y borrado|Storage and reset
+Memoria, partidos antiguos y borrar todo|Memory, old matches and delete everything
+Ayuda e instalación|Help and install
+Cómo funciona y cómo instalar la app|How it works and how to install the app
+Empezar de cero|Start over
+Borra torneos, partidos y equipos propios.|Deletes tournaments, matches and your own teams.
+Pasar tu partida a otro móvil|Move your game to another phone
+Inicia sesión en los dos móviles. El código dura 30 minutos.|Sign in on both phones. The code lasts 30 minutes.
+1. Crear código|1. Create code
+En el móvil que ya tiene tu partida.|On the phone that already has your game.
+2. Escribir código|2. Enter code
+En el móvil nuevo.|On the new phone.
 Borrar todo|Delete everything
 Cómo funciona|How it works
 Cada partido tiene un guion aleatorio de goles, descanso y tiempo añadido según el nivel de los equipos. El reloj avanza solo, aunque cierres la app: al volver verás lo que ha pasado. Puedes tocar un partido y editar su hora o su resultado.|Each match has a random script of goals, half-time and added time based on team strength. The clock runs on its own even if you close the app. You can tap a match to edit its time or score.
@@ -13186,8 +13212,8 @@ addEventListener('resize',function(){if(!el.hidden)place()});
 setInterval(paint,1000);
 })();</script>
 <script>(function(){
-var ABC='23456789ABCDEFGHJKMNPQRSTUVWXYZ',KEYS=['cf_crests_v1','cf.fotos.v2'],LIFE=15*60000,SIZE=200000,busy=false;
-window.cfTxCard=function(){return'<div class="set"><h3>Transferir cuenta</h3><button class="pick" data-tx="make"><b>Generar código</b><small>En la cuenta que tiene tus datos.</small></button><button class="pick" data-tx="get"><b>Importar con código</b><small>En la cuenta que los va a recibir.</small></button></div>'};
+var ABC='23456789ABCDEFGHJKMNPQRSTUVWXYZ',KEYS=['cf_crests_v1','cf.fotos.v2'],LIFE=30*60000,SIZE=200000,busy=false;
+window.cfTxCard=function(){return'<div class="set"><h3>Pasar tu partida a otro móvil</h3><p class="hint">Inicia sesión en los dos móviles. El código dura 30 minutos.</p><button class="pick" data-tx="make"><b>1. Crear código</b><small>En el móvil que ya tiene tu partida.</small></button><button class="pick" data-tx="get"><b>2. Escribir código</b><small>En el móvil nuevo.</small></button></div>'};
 function ready(){if(CL.db&&CL.uid&&!CL.ro)return true;toast('Primero inicia sesión en tu cuenta');return false}
 function doc(id){return CL.db.doc('share/'+id)}
 async function make(){
@@ -13200,7 +13226,7 @@ async function make(){
   setTimeout(async function(){try{await doc(id).delete();for(var i=0;i<n;i++)await doc(id+'-'+i).delete()}catch(e){}},LIFE);
   var f=code.slice(0,4)+'-'+code.slice(4);
   try{await navigator.clipboard.writeText(f)}catch(e){}
-  alert('Tu código es:\n\n'+f+'\n\nCaduca en 15 minutos. No se lo des a nadie.');
+  alert('Tu código es:\n\n'+f+'\n\nCaduca en 30 minutos. No se lo des a nadie.');
 }
 async function take(){
   var code=(prompt('Escribe el código de transferencia')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
