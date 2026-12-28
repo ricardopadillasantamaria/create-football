@@ -4881,7 +4881,7 @@ function matchRow(m,showComp){
   const win=id=>ag&&ag.w===id?'<i class="gw">◀</i>':ag&&ag.w?'<i class="gw"></i>':'';
   const rcs=sd=>{if(!ph.s||ph.st==='prog')return'';const n=ph.s.ev.filter(e=>e.t==='r'&&e.side===sd&&e.p<=ph.p).length;return n?'<span class="rc" style="margin-left:2px"></span>'.repeat(Math.min(n,2)):''};
   const sco=s.h==null?'<div class="ms"></div>':'<div class="ms"><b>'+s.h+(pk?' <small>('+pk[0]+')</small>':'')+win(m.home)+'</b><b>'+s.a+(pk?' <small>('+pk[1]+')</small>':'')+win(m.away)+'</b></div>';
-  return(showComp&&c?'<div><div class="mcomp">'+esc(compTitle(c))+'</div>':'<div>')+'<button class="mrow" data-act="match" data-id="'+m.id+'">'+(ag?'<div class="agg">'+esc(ag.txt)+'</div>':'')+'<div class="mt"><div class="tm'+hw+'">'+crest(h,28)+'<span class="n">'+esc(tn(m.home))+'</span>'+rcs('h')+'</div><div class="tm'+aw+'">'+crest(a,28)+'<span class="n">'+esc(tn(m.away))+'</span>'+rcs('a')+'</div></div>'+sco+'<div class="mst">'+st+(ph.st==='fin'?vidThumb(m,h,a):'')+'</div></button></div>'}
+  return(showComp&&c?'<div><div class="mcomp">'+esc(compTitle(c))+'</div>':'<div>')+'<button class="mrow" data-act="match" data-id="'+m.id+'">'+(ag?'<div class="agg">'+esc(ag.txt)+'</div>':'')+'<div class="mt"><div class="tm'+hw+'">'+crest(h,28)+'<span class="n">'+esc(tn(m.home))+'</span>'+rcs('h')+'</div><div class="tm'+aw+'">'+crest(a,28)+'<span class="n">'+esc(tn(m.away))+'</span>'+rcs('a')+'</div></div>'+sco+'<div class="mst">'+st+(ph.st==='fin'?vidThumb(m,h,a):'')+'</div></button>'+(window.cfPinBtn?cfPinBtn(m,ph):'')+'</div>'}
 /* el resumen sale 30 minutos (reales) después del pitido final */
 const VID_WAIT=30*60000;
 function endTs(m){const s=ensure(m);if(!s)return Infinity;const spd=S.settings.speed||1;let g=(90+s.a1+s.a2+BREAK)*60,r=0;
@@ -5193,6 +5193,7 @@ function vMatch(top){const m=MM.get(top.id);if(!m)return null;const c=comp(m.cid
   else{const pk=ph.st==='fin'?ph.s.pk:ph.half===8?ph.pkv:null;
     center=(ph.st==='live'?'<span class="live">EN DIRECTO</span>':'<span class="pos">Finalizado</span>')+'<div class="big"><span>'+s.h+'</span><em>-</em><span>'+s.a+'</span></div>'
     +(ph.st==='live'?'<div class="clock" data-clock="'+m.id+'">'+clockText(ph)+'</div>':'<small>'+dayLabel(m.start)+' · '+dm(m.start)+'</small>')+(pk&&ph.st==='fin'?'<small>Penaltis '+pk[0]+'-'+pk[1]+'</small>':'')}
+  if(window.cfPinBtn)center+=cfPinBtn(m,ph);
   let evs='';
   if(ph.st!=='prog'){const list=ph.s.ev.filter(e=>e.p<=ph.p&&(e.t==='g'||e.t==='r'));
     evs=list.length?'<div class="evs">'+list.map(e=>{const txt=esc(evName(e))+' '+evLabel(e.p,ph.s.a1,ph.s.et?ph.s.a2:null)+(e.pen&&e.t==='g'?' (P)':''),ico=e.t==='g'?ic('ball',20):'<span class="rc"></span>';
@@ -12036,6 +12037,9 @@ Noticias|News
 Equipos|Teams
 Online|Online
 Ajustes|Settings
+Fijar resultado en directo|Pin live score
+Quitar resultado fijado|Unpin score
+Hora de inicio:|Kick-off:
 Instalar app|Install app
 Instalar|Install
 Ahora no|Not now
@@ -13069,5 +13073,93 @@ function install(){
 addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-cf]');if(!b)return;var a=b.getAttribute('data-cf');if(a==='no')box.hidden=true;else install()},true);
 addEventListener('appinstalled',function(){window.cfDone=true;box.hidden=true});
 setTimeout(show,4000);setInterval(show,40*60*1000);
+})();</script>
+<style>
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
+img,svg,canvas{-webkit-user-drag:none}
+img{pointer-events:auto}
+</style>
+<script>(function(){
+/* bloquear copiar, arrastrar y menú al mantener pulsado */
+['contextmenu','copy','cut','dragstart','selectstart'].forEach(function(n){document.addEventListener(n,function(e){
+  var t=e.target&&(e.target.nodeType===1?e.target:e.target.parentElement);
+  if(t&&t.closest('input,textarea,[contenteditable="true"]'))return;e.preventDefault()},true)});
+/* guardar en la cuenta los escudos creados y las fotos cargadas */
+var KEYS=['cf_crests_v1','cf.fotos.v2'],busy=false;
+function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function pack(){var o={};KEYS.forEach(function(k){var v=get(k);if(v)o[k]=v});return JSON.stringify(o)}
+function hash(t){var h=2166136261;for(var i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return t.length+'.'+(h>>>0)}
+function merge(a,b){try{var x=JSON.parse(a),y=JSON.parse(b);
+  if(Array.isArray(x)){var m=new Map();y.concat(x).forEach(function(i){m.set((i&&(i.id||i.name))||JSON.stringify(i),i)});return JSON.stringify(Array.from(m.values()))}
+  return JSON.stringify(Object.assign({},y,x))}catch(e){return a||b}}
+async function sync(){
+  if(busy||!CL.db||!CL.uid||CL.ro)return;busy=true;
+  try{
+    var base='data/users/'+CL.uid+'/',mark='cf.xt.'+CL.uid,seen=JSON.parse(get(mark)||'null');
+    var d=await CL.db.doc(base+'extra').get(),head=d.exists?d.data():null;
+    if(head&&(!seen||head.t>seen.t)){
+      var parts=[];for(var i=0;i<head.n;i++){var c=await CL.db.doc(base+'extra'+i).get();if(!c.exists)throw 0;parts.push(c.data().d)}
+      var cloud=JSON.parse(await gunz(parts.join(''),head.z)),keep=!seen||hash(pack())!==seen.h,changed=false;
+      KEYS.forEach(function(k){if(!cloud[k])return;var mine=get(k),v=keep&&mine?merge(mine,cloud[k]):cloud[k];
+        if(v!==mine){localStorage.setItem(k,v);changed=true}});
+      seen={t:head.t,h:hash(JSON.stringify(cloud))};localStorage.setItem(mark,JSON.stringify(seen));
+      if(changed){try{FT=null}catch(e){}render()}
+    }
+    var now=pack();
+    if(now!=='{}'&&(!seen||hash(now)!==seen.h)){
+      var g=await gz(now),n=0;
+      for(var j=0;j<g.s.length;j+=60000)await CL.db.doc(base+'extra'+(n++)).set({d:g.s.slice(j,j+60000)});
+      var t=Date.now();await CL.db.doc(base+'extra').set({t:t,n:n,z:g.z});
+      localStorage.setItem(mark,JSON.stringify({t:t,h:hash(now)}));
+    }
+  }catch(e){}
+  busy=false;
+}
+setTimeout(sync,8000);setInterval(sync,90000);
+document.addEventListener('visibilitychange',function(){if(document.hidden)sync()});
+})();</script>
+<style>
+.cfpb{display:flex;width:fit-content;align-items:center;gap:8px;margin:8px auto;padding:9px 16px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--fg);font:600 13px var(--ui);cursor:pointer}
+.cfpb[hidden],#cfPin[hidden]{display:none}
+#cfPin{position:fixed;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:#fff;color:#16181d;box-shadow:0 4px 18px rgba(0,0,0,.4);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;font-family:var(--ui)}
+#cfPin.snap{transition:left .25s,top .25s}
+#cfPin .c{display:flex;flex-direction:column;align-items:center;min-width:64px;line-height:1.2}
+#cfPin small{font-size:12px}
+#cfPin b{font-size:17px}
+#cfPin .live{color:#c5221f;font-weight:700}
+#cfPin button{position:absolute;top:-8px;right:-4px;width:24px;height:24px;border:0;border-radius:50%;background:#3c4043;color:#fff;font:700 14px/24px sans-serif;padding:0;cursor:pointer}
+</style>
+<div id="cfPin" hidden></div>
+<script>(function(){
+var el=document.getElementById('cfPin'),LS='cf.pin',st={},drag=null,last='';
+try{st=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+function keep(){try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}}
+function soon(start){return start-Date.now()<=30*60000}
+window.cfPinBtn=function(m,ph){if(ph.st==='fin')return'';
+  return'<button class="cfpb" data-pin="'+m.id+'" data-start="'+m.start+'"'+(ph.st==='prog'&&!soon(m.start)?' hidden':'')+'>📌 <span>Fijar resultado en directo</span></button>'};
+function place(){var w=el.offsetWidth,h=el.offsetHeight,x=st.right===false?8:innerWidth-w-8,y=st.y==null?innerHeight*.25:st.y;
+  el.style.left=x+'px';el.style.top=Math.max(50,Math.min(y,innerHeight-h-80))+'px'}
+function paint(){
+  document.querySelectorAll('.cfpb[hidden]').forEach(function(b){if(soon(+b.dataset.start))b.hidden=false});
+  var m=null;try{m=st.id&&MM.get(st.id)}catch(e){}
+  if(!m){el.hidden=true;return}
+  var s=sc(m),ph=s.ph,mid;
+  if(ph.st==='prog')mid='<small>Hora de inicio:</small><b>'+hm(new Date(m.start))+'</b>';
+  else mid=(ph.st==='live'?'<small class="live">'+minText(ph)+'</small>':'<small>Final</small>')+'<b>'+s.h+' - '+s.a+'</b>';
+  var html=crest(team(m.home),30)+'<span class="c">'+mid+'</span>'+crest(team(m.away),30)+'<button aria-label="Quitar resultado fijado">×</button>';
+  var was=el.hidden;el.hidden=false;
+  if(html!==last){el.innerHTML=last=html;if(!drag)place()}else if(was)place();
+}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-pin]');if(!b)return;e.preventDefault();e.stopPropagation();st.id=b.dataset.pin;keep();last='';paint()},true);
+el.addEventListener('pointerdown',function(e){if(e.target.tagName==='BUTTON')return;var r=el.getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,moved:false};el.classList.remove('snap');el.setPointerCapture(e.pointerId)});
+el.addEventListener('pointermove',function(e){if(!drag)return;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>8)drag.moved=true;if(drag.moved){el.style.left=(e.clientX-drag.dx)+'px';el.style.top=(e.clientY-drag.dy)+'px'}});
+function end(e){if(!drag)return;var d=drag;drag=null;
+  if(d.moved){var r=el.getBoundingClientRect();st.right=r.left+r.width/2>innerWidth/2;st.y=r.top;keep();el.classList.add('snap');place()}
+  else if(e.type==='pointerup'){var a=document.createElement('button');a.dataset.act='match';a.dataset.id=st.id;a.hidden=true;document.body.appendChild(a);a.click();a.remove()}}
+el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+el.addEventListener('click',function(e){e.stopPropagation();if(e.target.tagName==='BUTTON'){delete st.id;keep();el.hidden=true;last=''}});
+addEventListener('resize',function(){if(!el.hidden)place()});
+setInterval(paint,1000);
 })();</script>
 </body></html>
