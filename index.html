@@ -5451,7 +5451,7 @@ function zcCard(){const z=S.settings.zc||{},any=ZCOLS.some(x=>z[x[0]]);
   return'<div class="set"><h3>Colores de clasificación</h3><p class="hint" style="margin:0 0 8px">Elige el color de cada zona de la tabla de las ligas.</p>'
   +ZCOLS.map(x=>'<div class="kv" style="align-items:center"><span style="display:flex;align-items:center;gap:10px"><i style="width:10px;height:22px;border-radius:4px;background:var('+x[2]+(x[0]==='po'?',var(--zco)':x[0]==='up'?',var(--accent)':x[0]==='dn'?',var(--live)':'')+')"></i>'+x[1]+'</span><span style="display:flex;align-items:center;gap:8px"><input type="color" data-zc="'+x[0]+'" value="'+(z[x[0]]||x[3])+'" aria-label="'+x[1]+'" style="width:44px;height:32px;padding:0;border:0;background:none">'+(z[x[0]]?'<button class="btn ghost sm" data-act="zc-reset" data-k="'+x[0]+'">Restablecer</button>':'')+'</span></div>').join('')
   +(any?'<div class="act" style="margin:10px 0 0"><button class="btn sec sm" data-act="zc-reset" data-k="all">Restablecer todos</button></div>':'')+'</div>'}
-function applyTheme(){const r=document.documentElement;if(!S.settings.dk){S.settings.dk=1;if(S.settings.theme!=='light')S.settings.theme='dark'}const t=S.settings.theme;if(t==='dark'||t==='light')r.dataset.theme=t;else delete r.dataset.theme;applyZc()}
+function applyTheme(){const r=document.documentElement;if(S.settings.dk!==2){S.settings.dk=2;S.settings.theme='dark'}const t=S.settings.theme;if(t==='dark'||t==='light')r.dataset.theme=t;else delete r.dataset.theme;applyZc()}
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.zc&&t.type==='color'){S.settings.zc=S.settings.zc||{};S.settings.zc[t.dataset.zc]=t.value;applyZc();save()}});
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.zc&&t.type==='color'&&!document.querySelector('[data-act="zc-reset"][data-k="'+t.dataset.zc+'"]'))render()});
 function curTop(){return NAV.stack[NAV.stack.length-1]}
@@ -13183,82 +13183,65 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)sync(
 })();</script>
 <style>
 .cfpb{display:flex;width:fit-content;align-items:center;gap:8px;margin:8px auto;padding:9px 16px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--fg);font:600 13px var(--ui);cursor:pointer}
-.cfpb[hidden],#cfPin[hidden]{display:none}
-#cfPin{position:fixed;z-index:2147482000;display:flex;align-items:center;gap:8px;padding:7px 12px 5px;border-radius:999px;background:#fff;color:#16181d;box-shadow:0 3px 12px rgba(0,0,0,.4);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;font-family:var(--ui)}
-#cfPin.snap{transition:left .25s,top .25s}
-#cfPin .c{display:flex;justify-content:center;min-width:46px;line-height:1.2}
-#cfPin b{font-size:15px;white-space:nowrap}
-#cfPin .t{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);padding:2px 8px;border-radius:999px;background:#16a34a;color:#fff;font:700 10px/13px var(--ui);white-space:nowrap;pointer-events:none}
-#cfPin button.out{left:-5px;right:auto;font:700 12px/1 sans-serif}
-#cfPin button{position:absolute;top:-7px;right:-5px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;min-width:0;min-height:0;margin:0;border:0;border-radius:50%;background:#3c4043;color:#fff;padding:0;cursor:pointer}
-#cfPin button svg{display:block;width:10px;height:10px;pointer-events:none}
-#cfPin.open{flex-wrap:wrap;justify-content:center;width:min(270px,calc(100vw - 16px));border-radius:22px}
-#cfPin .g{flex-basis:100%;max-height:35vh;overflow-y:auto;touch-action:pan-y;cursor:auto;border-top:1px solid #e3e6ea;padding-top:4px;font-size:13px}
-#cfPin .g p{display:flex;gap:6px;margin:0;padding:3px 0}
-#cfPin .g p.a{flex-direction:row-reverse}
-#cfPin .g p.n{justify-content:center;color:#5a6672}
-#cfPin .g button.go{position:static;width:100%;height:32px;border-radius:16px;margin-top:6px;background:#eaeef2;color:#16181d;font:600 13px var(--ui)}
+.cfpb[hidden],.cfPin[hidden]{display:none}
+.cfPin{position:fixed;z-index:2147482000;display:flex;align-items:center;gap:8px;padding:7px 12px 5px;border-radius:999px;background:#fff;color:#16181d;box-shadow:0 3px 12px rgba(0,0,0,.4);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;font-family:var(--ui)}
+.cfPin.snap{transition:left .25s,top .25s}
+.cfPin .c{display:flex;justify-content:center;min-width:46px;line-height:1.2}
+.cfPin b{font-size:15px;white-space:nowrap}
+.cfPin .t{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);padding:2px 8px;border-radius:999px;background:#16a34a;color:#fff;font:700 10px/13px var(--ui);white-space:nowrap;pointer-events:none}
+.cfPin button.out{left:-5px;right:auto;font:700 12px/1 sans-serif}
+.cfPin button{position:absolute;top:-7px;right:-5px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;min-width:0;min-height:0;margin:0;border:0;border-radius:50%;background:#3c4043;color:#fff;padding:0;cursor:pointer}
+.cfPin button svg{display:block;width:10px;height:10px;pointer-events:none}
+.cfPin.open{flex-wrap:wrap;justify-content:center;width:min(270px,calc(100vw - 16px));border-radius:22px}
+.cfPin .g{flex-basis:100%;max-height:35vh;overflow-y:auto;touch-action:pan-y;cursor:auto;border-top:1px solid #e3e6ea;padding-top:4px;font-size:13px}
+.cfPin .g p{display:flex;gap:6px;margin:0;padding:3px 0}
+.cfPin .g p.a{flex-direction:row-reverse}
+.cfPin .g p.n{justify-content:center;color:#5a6672}
+.cfPin .g button.go{position:static;width:100%;height:32px;border-radius:16px;margin-top:6px;background:#eaeef2;color:#16181d;font:600 13px var(--ui)}
 </style>
-<div id="cfPin" hidden></div>
 <script>(function(){
-var el=document.getElementById('cfPin'),LS='cf.pin',st={},drag=null,last='';
+var LS='cf.pin',MAX=5,st={},drag=null,els={};
 try{st=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+if(!Array.isArray(st.pins))st={pins:st.id?[{id:st.id,right:st.right,y:st.y,open:st.open}]:[]};
 function keep(){try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}}
-var cv,cx,vid,imgs={};
-/* ventana flotante fuera de la app: se dibuja el marcador en un vídeo */
-function logo(t){var k=t&&t.id;if(k in imgs)return imgs[k];var d=document.createElement('div');d.innerHTML=crest(t,96);
-  var i=d.querySelector('img'),v=d.querySelector('svg'),src=i&&i.getAttribute('src');
-  if(!src&&v){v.setAttribute('xmlns','http://www.w3.org/2000/svg');v.setAttribute('width',96);v.setAttribute('height',96);src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(v))}
-  var im=new Image();if(src){im.crossOrigin='anonymous';im.onload=draw;im.src=src}return imgs[k]=im}
-function side(t,x){var im=logo(t);if(im.complete&&im.naturalWidth){var f=Math.min(96/im.naturalWidth,96/im.naturalHeight),w=im.naturalWidth*f,h=im.naturalHeight*f;cx.drawImage(im,x-w/2,104-h/2,w,h)}
-  else{cx.fillStyle='#16181d';cx.font='700 34px sans-serif';cx.fillText(((t&&t.name)||'').slice(0,3).toUpperCase(),x,104)}}
-function draw(){if(!cx)return;var m=null;try{m=st.id&&MM.get(st.id)}catch(e){}if(!m)return;
-  var s=sc(m),ph=s.ph,pre=ph.st==='prog',t=pre?'Hora de inicio':ph.st==='live'?minText(ph):'Fin del partido';
-  cx.fillStyle='#fff';cx.fillRect(0,0,400,170);cx.textAlign='center';cx.textBaseline='middle';
-  cx.font='700 24px sans-serif';var w=cx.measureText(t).width+32;cx.fillStyle='#16a34a';cx.fillRect(200-w/2,0,w,40);cx.fillStyle='#fff';cx.fillText(t,200,21);
-  side(team(m.home),70);side(team(m.away),330);
-  cx.fillStyle='#16181d';cx.font='700 52px sans-serif';cx.fillText(pre?hm(new Date(m.start)):s.h+' - '+s.a,200,108)}
-function pipFail(){toast('Tu navegador no deja sacar el marcador fuera de la app')}
-function pipOpen(){
-  if(!vid){cv=document.createElement('canvas');cv.width=400;cv.height=170;cx=cv.getContext('2d');draw();
-    vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0';
-    document.body.appendChild(vid);vid.srcObject=cv.captureStream();
-    vid.addEventListener('pause',function(){if(document.pictureInPictureElement===vid)vid.play().catch(function(){})})}
-  draw();var p=vid.play();
-  (vid.readyState?Promise.resolve():new Promise(function(r){vid.addEventListener('loadedmetadata',r,{once:true})}))
-    .then(function(){draw();return vid.requestPictureInPicture()}).catch(pipFail);
-  if(p)p.catch(function(){})}
 function soon(start){return start-Date.now()<=30*60000}
 window.cfPinBtn=function(m,ph){if(ph.st==='fin')return'';
   return'<button class="cfpb" data-pin="'+m.id+'" data-start="'+m.start+'"'+(ph.st==='prog'&&!soon(m.start)?' hidden':'')+'><span>Fijar resultado en directo</span></button>'};
-function place(){var w=el.offsetWidth,h=el.offsetHeight,x=st.right===false?8:document.documentElement.clientWidth-w-8,y=st.y==null?innerHeight*.25:st.y;
-  el.style.left=x+'px';el.style.top=Math.max(50,Math.min(y,innerHeight-h-80))+'px'}
 function goals(m,ph){
   var l=ph.st==='prog'?[]:ph.s.ev.filter(function(e){return e.t==='g'&&e.p<=ph.p});
   return'<div class="g">'+(l.length?l.map(function(e){return'<p class="'+(e.side==='h'?'h':'a')+'"><b>'+evLabel(e.p,ph.s.a1,ph.s.et?ph.s.a2:null)+'</b><span>⚽ '+esc(evName(e))+(e.pen?' (P)':'')+'</span></p>'}).join(''):'<p class="n">Todavía no hay goles</p>')+'<button class="go">Ver partido</button></div>'}
+function place(el,p){var w=el.offsetWidth,h=el.offsetHeight,x=p.right===false?8:document.documentElement.clientWidth-w-8,y=p.y==null?innerHeight*.2:p.y;
+  el.style.left=x+'px';el.style.top=Math.max(50,Math.min(y,innerHeight-h-80))+'px'}
+function make(p){
+  var el=document.createElement('div');el.className='cfPin';el.hidden=true;document.body.appendChild(el);
+  el.addEventListener('pointerdown',function(e){if(e.target.closest('button,.g'))return;var r=el.getBoundingClientRect();drag={el:el,dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,moved:false};el.classList.remove('snap');el.setPointerCapture(e.pointerId)});
+  el.addEventListener('pointermove',function(e){if(!drag||drag.el!==el)return;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>8)drag.moved=true;if(drag.moved){el.style.left=(e.clientX-drag.dx)+'px';el.style.top=(e.clientY-drag.dy)+'px'}});
+  function end(e){if(!drag||drag.el!==el)return;var d=drag;drag=null;
+    if(d.moved){var r=el.getBoundingClientRect();p.right=r.left+r.width/2>innerWidth/2;p.y=r.top;keep();el.classList.add('snap');place(el,p)}
+    else if(e.type==='pointerup'){p.open=!p.open;keep();paint()}}
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('click',function(e){e.stopPropagation();var bt=e.target.closest('button');if(!bt)return;
+    if(bt.className==='go'){p.open=false;keep();paint();var a=document.createElement('button');a.dataset.act='match';a.dataset.id=p.id;a.hidden=true;document.body.appendChild(a);a.click();a.remove();return}
+    el.remove();delete els[p.id];st.pins.splice(st.pins.indexOf(p),1);keep()});
+  return el}
 function paint(){
-  if(vid&&document.pictureInPictureElement===vid)draw();
   document.querySelectorAll('.cfpb[hidden]').forEach(function(b){if(soon(+b.dataset.start))b.hidden=false});
-  var m=null;try{m=st.id&&MM.get(st.id)}catch(e){}
-  if(!m){el.hidden=true;return}
-  var s=sc(m),ph=s.ph,t,mid;
-  if(ph.st==='prog'){t='Hora de inicio';mid=hm(new Date(m.start))}
-  else{t=ph.st==='live'?minText(ph):'Fin del partido';mid=s.h+' - '+s.a}
-  var html='<span class="t">'+t+'</span>'+crest(team(m.home),24)+'<span class="c"><b>'+mid+'</b></span>'+crest(team(m.away),24)+''+'<button aria-label="Quitar resultado fijado"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'+(st.open?goals(m,ph):'');
-  el.classList.toggle('open',!!st.open);
-  var was=el.hidden;el.hidden=false;
-  if(html!==last){var old=el.querySelector('.g'),top=old?old.scrollTop:0;el.innerHTML=last=html;var g=el.querySelector('.g');if(g)g.scrollTop=top;if(!drag)place()}else if(was)place();
-}
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-pin]');if(!b)return;e.preventDefault();e.stopPropagation();st.id=b.dataset.pin;st.open=false;keep();last='';paint()},true);
-el.addEventListener('pointerdown',function(e){if(e.target.closest('button,.g'))return;var r=el.getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,moved:false};el.classList.remove('snap');el.setPointerCapture(e.pointerId)});
-el.addEventListener('pointermove',function(e){if(!drag)return;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>8)drag.moved=true;if(drag.moved){el.style.left=(e.clientX-drag.dx)+'px';el.style.top=(e.clientY-drag.dy)+'px'}});
-function end(e){if(!drag)return;var d=drag;drag=null;
-  if(d.moved){var r=el.getBoundingClientRect();st.right=r.left+r.width/2>innerWidth/2;st.y=r.top;keep();el.classList.add('snap');place()}
-  else if(e.type==='pointerup'){st.open=!st.open;keep();paint()}}
-function openMatch(){var a=document.createElement('button');a.dataset.act='match';a.dataset.id=st.id;a.hidden=true;document.body.appendChild(a);a.click();a.remove()}
-el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
-el.addEventListener('click',function(e){e.stopPropagation();var bt=e.target.closest('button');if(bt&&bt.className==='out'){pipOpen();return}if(bt&&bt.className==='go'){st.open=false;keep();paint();openMatch();return}if(bt){if(document.pictureInPictureElement===vid&&vid)document.exitPictureInPicture();delete st.id;keep();el.hidden=true;last=''}});
-addEventListener('resize',function(){if(!el.hidden)place()});
+  st.pins.forEach(function(p){
+    var el=els[p.id]||(els[p.id]=make(p)),m=null;try{m=MM.get(p.id)}catch(e){}
+    if(!m){el.hidden=true;return}
+    var s=sc(m),ph=s.ph,t,mid;
+    if(ph.st==='prog'){t='Hora de inicio';mid=hm(new Date(m.start))}
+    else{t=ph.st==='live'?minText(ph):'Fin del partido';mid=s.h+' - '+s.a}
+    var html='<span class="t">'+t+'</span>'+crest(team(m.home),24)+'<span class="c"><b>'+mid+'</b></span>'+crest(team(m.away),24)+'<button aria-label="Quitar resultado fijado"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'+(p.open?goals(m,ph):'');
+    el.classList.toggle('open',!!p.open);el.style.zIndex=p.open?2147482001:2147482000;
+    var was=el.hidden;el.hidden=false;
+    if(html!==el.last){var old=el.querySelector('.g'),top=old?old.scrollTop:0;el.innerHTML=el.last=html;var g=el.querySelector('.g');if(g)g.scrollTop=top;was=true}
+    if(was&&!(drag&&drag.el===el))place(el,p)})}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-pin]');if(!b)return;e.preventDefault();e.stopPropagation();
+  var id=b.dataset.pin;if(st.pins.some(function(p){return p.id===id}))toast('Ese partido ya está fijado');
+  else if(st.pins.length>=MAX)toast('Puedes fijar hasta '+MAX+' partidos');
+  else{st.pins.push({id:id,y:innerHeight*.2+st.pins.length*62});keep();paint()}},true);
+addEventListener('resize',function(){st.pins.forEach(function(p){var el=els[p.id];if(el&&!el.hidden)place(el,p)})});
 setInterval(paint,1000);
 })();</script>
 <script>(function(){
