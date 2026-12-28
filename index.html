@@ -11933,6 +11933,25 @@ setInterval(()=>{if(!live()||ONL)return;const uid=firebase.auth().currentUser.ui
   for(const key in list()){const[u,k,id]=key.split('|');if(u===uid)publish(k,id).catch(()=>{})}},30000);
 window.cfSnap=snap;window.cfPack=pack;
 })();
+/* puente para los scripts añadidos al final (escudos, resultado fijado, transferir cuenta) */
+Object.defineProperty(window,'CL',{configurable:true,get:()=>CL});
+Object.defineProperty(window,'gunz',{configurable:true,get:()=>gunz});
+Object.defineProperty(window,'gz',{configurable:true,get:()=>gz});
+Object.defineProperty(window,'render',{configurable:true,get:()=>render});
+Object.defineProperty(window,'MM',{configurable:true,get:()=>MM});
+Object.defineProperty(window,'sc',{configurable:true,get:()=>sc});
+Object.defineProperty(window,'hm',{configurable:true,get:()=>hm});
+Object.defineProperty(window,'minText',{configurable:true,get:()=>minText});
+Object.defineProperty(window,'crest',{configurable:true,get:()=>crest});
+Object.defineProperty(window,'team',{configurable:true,get:()=>team});
+Object.defineProperty(window,'toast',{configurable:true,get:()=>toast});
+Object.defineProperty(window,'readMeta',{configurable:true,get:()=>readMeta});
+Object.defineProperty(window,'bakLocal',{configurable:true,get:()=>bakLocal});
+Object.defineProperty(window,'migrate',{configurable:true,get:()=>migrate});
+Object.defineProperty(window,'persistLocal',{configurable:true,get:()=>persistLocal});
+Object.defineProperty(window,'cloudPush',{configurable:true,get:()=>cloudPush});
+Object.defineProperty(window,'S',{configurable:true,get:()=>S,set:v=>{S=v}});
+Object.defineProperty(window,'FT',{configurable:true,get:()=>FT,set:v=>{FT=v}});
 })();
 </script>
 <style>/* ===== Estudio de escudos ===== */
@@ -12977,6 +12996,7 @@ function tr(s){s=s.replace(/ \(por lesión\)(?=\.)/,' (injury)').replace(/Liga d
   if(s.includes('; ')&&!/^(Posesión|Substitutions|The subst|Cambios|Los cambios)|cierra la lista/.test(s)){const whole=R.find(([r])=>r.test(s));if(!whole)return s.split('; ').map(tr).join('; ')}
   for(const[r,o]of R)if(r.test(s))return s.replace(r,o);
   return s}
+for(const[es,en]of Object.entries({"Transferir cuenta": "Transfer account", "Generar código": "Generate code", "En la cuenta que tiene tus datos.": "On the account that has your data.", "Importar con código": "Import with code", "En la cuenta que los va a recibir.": "On the account that will receive it.", "Sesión de Google: tu progreso se guarda en la nube.": "Google session: your progress is saved in the cloud.", "Tu progreso se guarda en esta cuenta, en este dispositivo.": "Your progress is saved to this account, on this device.", "Cerrar sesión": "Sign out", "Falta elegir qué partida usar": "Choose which save to use", "Elegir partida": "Choose save", "Primero inicia sesión en tu cuenta": "Sign in to your account first", "Preparando tus datos…": "Preparing your data…", "Código no válido o caducado": "Invalid or expired code", "Importando…": "Importing…", "No se pudo completar. Inténtalo otra vez": "Something went wrong. Try again"}))M.set(es,en);
 let lang='en';try{lang=localStorage.getItem('cf.lang')||'en'}catch(e){}
 const ORIG=new WeakMap(),ATT=['aria-label','placeholder','title'];
 function one(node,key,val,set){let o=ORIG.get(node);if(!o)ORIG.set(node,o={});const k=o[key];
