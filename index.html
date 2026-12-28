@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="config.js"></script><link rel="icon" type="image/png" href="favicon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f1317"><link rel="apple-touch-icon" href="apple-touch-icon.png"><script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js')})</script></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="config.js"></script><script>addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.cfPrompt=e});</script><link rel="icon" type="image/png" href="favicon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f1317"><link rel="apple-touch-icon" href="apple-touch-icon.png"><script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js')})</script></head><body>
 <title>Create Football</title><script>/* móvil en "modo ordenador": agranda el juego */(function(){function f(){var d=document.documentElement,w=innerWidth,h=innerHeight,on=navigator.maxTouchPoints>0&&w>=700&&h>w*1.65;d.style.zoom=on?(w/412).toFixed(3):''}f();addEventListener('orientationchange',function(){setTimeout(f,300)})})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5235,7 +5235,7 @@ function langCard(){const cur=window.cfLang?window.cfLang():'en';
   const en='<svg viewBox="0 0 60 40" width="30" height="20" aria-hidden="true"><path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="M0 0l60 40M60 0L0 40"/><path stroke="#c8102e" stroke-width="3" d="M0 0l60 40M60 0L0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#c8102e" stroke-width="8" d="M30 0v40M0 20h60"/></svg>';
   return'<div class="set"><h3>Idioma</h3><div class="chips">'+[['en','English',en],['es','Español',es]].map(x=>'<button class="chip" style="gap:8px" data-lang="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[2]+x[1]+'</button>').join('')+'</div></div>'}
 function vSettings(){const sp=[[1,'Tiempo real','Un partido dura casi 2 horas, con descanso.'],[5,'×5','Un partido dura unos 22 minutos.'],[10,'×10','Un partido dura unos 11 minutos.'],[30,'×30','Un partido dura unos 4 minutos.'],[60,'×60','Un partido dura unos 2 minutos.']],cur=S.settings.speed,th=S.settings.theme;
-  return'<h1 class="pagetitle">Ajustes</h1>'+langCard()+pfCard()+(PF&&!PF.g?'':cloudCard())+memCard()+archCard()+bdsCard()+'<div class="set"><h3>Velocidad del reloj</h3><div class="stack" style="gap:8px">'+sp.map(x=>'<button class="pick" role="radio" aria-checked="'+(cur===x[0])+'" data-act="speed" data-n="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>'
+  return'<h1 class="pagetitle">Ajustes</h1>'+(window.cfInstallCard?cfInstallCard():'')+langCard()+pfCard()+(PF&&!PF.g?'':cloudCard())+memCard()+archCard()+bdsCard()+'<div class="set"><h3>Velocidad del reloj</h3><div class="stack" style="gap:8px">'+sp.map(x=>'<button class="pick" role="radio" aria-checked="'+(cur===x[0])+'" data-act="speed" data-n="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>'
   +ntfCard()+fotoCard()+crCard()+'<div class="set"><h3>Tema</h3><div class="chips" style="padding-block:0">'+[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(x=>'<button class="chip" aria-pressed="'+(th===x[0])+'" data-act="theme" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>'+zcCard()
   +'<div class="set"><h3>Copia de seguridad</h3><p class="hint">Tus datos se guardan en este navegador. Copia el código para llevarlos a otro móvil o recuperarlos.</p><div class="act" style="margin:0"><button class="btn sec sm" data-act="backup">Exportar o importar</button><button class="btn danger sm" data-act="reset">Borrar todo</button></div></div>'
   +'<div class="set"><h3>Cómo funciona</h3><p class="hint">Cada partido tiene un guion aleatorio de goles, descanso y tiempo añadido según el nivel de los equipos. El reloj avanza solo, aunque cierres la app: al volver verás lo que ha pasado. Puedes tocar un partido y editar su hora o su resultado.</p><p class="hint">Para tenerla como app: en Chrome abre el menú y pulsa "Añadir a la pantalla de inicio".</p></div>'}
@@ -12036,6 +12036,13 @@ Noticias|News
 Equipos|Teams
 Online|Online
 Ajustes|Settings
+Instalar app|Install app
+Instalar|Install
+Ahora no|Not now
+¿Quieres instalar la app?|Do you want to install the app?
+Juega a pantalla completa y ábrela desde tu inicio.|Play full screen and open it from your home screen.
+Abre el menú del navegador y elige «Instalar aplicación» o «Añadir a pantalla de inicio».|Open the browser menu and choose “Install app” or “Add to Home screen”.
+En Safari, pulsa Compartir y después «Añadir a pantalla de inicio».|In Safari, tap Share and then “Add to Home Screen”.
 Busca equipos y torneos|Search teams and competitions
 Cuenta y guardado|Account and saving
 Principal|Main
@@ -13038,4 +13045,29 @@ addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true
 /* un deslizamiento no debe abrir el partido */
 addEventListener('click',e=>{if(block&&e.target.closest&&e.target.closest('#ntf')){e.stopPropagation();e.preventDefault()}block=0},true);
 })();
-</script></body></html>
+</script><style>
+#cfIns{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--scrim)}
+#cfIns[hidden]{display:none}
+#cfIns .box{width:100%;max-width:340px;padding:24px;border-radius:20px;text-align:center;background:var(--surface);color:var(--fg);border:1px solid var(--line);font-family:var(--ui)}
+#cfIns img{width:88px;height:88px;border-radius:20px}
+#cfIns h2{margin:14px 0 6px;font:700 26px var(--disp)}
+#cfIns p{margin:0 0 18px;color:var(--muted)}
+#cfIns button{display:block;width:100%;padding:13px;border:0;border-radius:12px;font:600 15px var(--ui);cursor:pointer;background:none;color:var(--muted)}
+#cfIns button.ok{background:var(--accent);color:var(--accent-ink)}
+</style>
+<div id="cfIns" hidden role="dialog" aria-modal="true" aria-labelledby="cfInsT"><div class="box"><img src="icon-192.png" alt="Create Football"><h2 id="cfInsT">¿Quieres instalar la app?</h2><p id="cfInsP">Juega a pantalla completa y ábrela desde tu inicio.</p><button class="ok" data-cf="install">Instalar</button><button data-cf="no">Ahora no</button></div></div>
+<script>(function(){
+var box=document.getElementById('cfIns'),txt=document.getElementById('cfInsP');
+function installed(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.cfDone===true}
+window.cfInstallCard=function(){return installed()?'':'<div class="set"><h3>Instalar app</h3><button class="pick" data-cf="open"><b>Instalar app</b><small>Juega a pantalla completa y ábrela desde tu inicio.</small></button></div>'};
+function show(){if(installed())return;txt.textContent='Juega a pantalla completa y ábrela desde tu inicio.';box.hidden=false}
+function install(){
+  var p=window.cfPrompt;
+  if(!p){txt.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?'En Safari, pulsa Compartir y después «Añadir a pantalla de inicio».':'Abre el menú del navegador y elige «Instalar aplicación» o «Añadir a pantalla de inicio».';box.hidden=false;return}
+  box.hidden=true;window.cfPrompt=null;p.prompt();
+}
+addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-cf]');if(!b)return;var a=b.getAttribute('data-cf');if(a==='no')box.hidden=true;else install()},true);
+addEventListener('appinstalled',function(){window.cfDone=true;box.hidden=true});
+setTimeout(show,4000);setInterval(show,40*60*1000);
+})();</script>
+</body></html>
