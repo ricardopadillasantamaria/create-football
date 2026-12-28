@@ -5236,7 +5236,7 @@ function langCard(){const cur=window.cfLang?window.cfLang():'en';
   const en='<svg viewBox="0 0 60 40" width="30" height="20" aria-hidden="true"><path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="M0 0l60 40M60 0L0 40"/><path stroke="#c8102e" stroke-width="3" d="M0 0l60 40M60 0L0 40"/><path stroke="#fff" stroke-width="13" d="M30 0v40M0 20h60"/><path stroke="#c8102e" stroke-width="8" d="M30 0v40M0 20h60"/></svg>';
   return'<div class="set"><h3>Idioma</h3><div class="chips">'+[['en','English',en],['es','Español',es]].map(x=>'<button class="chip" style="gap:8px" data-lang="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[2]+x[1]+'</button>').join('')+'</div></div>'}
 function vSettings(){const sp=[[1,'Tiempo real','Un partido dura casi 2 horas, con descanso.'],[5,'×5','Un partido dura unos 22 minutos.'],[10,'×10','Un partido dura unos 11 minutos.'],[30,'×30','Un partido dura unos 4 minutos.'],[60,'×60','Un partido dura unos 2 minutos.']],cur=S.settings.speed,th=S.settings.theme;
-  return'<h1 class="pagetitle">Ajustes</h1>'+(window.cfInstallCard?cfInstallCard():'')+langCard()+pfCard()+(PF&&!PF.g?'':cloudCard())+memCard()+archCard()+bdsCard()+'<div class="set"><h3>Velocidad del reloj</h3><div class="stack" style="gap:8px">'+sp.map(x=>'<button class="pick" role="radio" aria-checked="'+(cur===x[0])+'" data-act="speed" data-n="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>'
+  return'<h1 class="pagetitle">Ajustes</h1>'+(window.cfTxCard?cfTxCard():'')+(window.cfInstallCard?cfInstallCard():'')+langCard()+pfCard()+(PF&&!PF.g?'':cloudCard())+memCard()+archCard()+bdsCard()+'<div class="set"><h3>Velocidad del reloj</h3><div class="stack" style="gap:8px">'+sp.map(x=>'<button class="pick" role="radio" aria-checked="'+(cur===x[0])+'" data-act="speed" data-n="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('')+'</div></div>'
   +ntfCard()+fotoCard()+crCard()+'<div class="set"><h3>Tema</h3><div class="chips" style="padding-block:0">'+[['auto','Automático'],['dark','Oscuro'],['light','Claro']].map(x=>'<button class="chip" aria-pressed="'+(th===x[0])+'" data-act="theme" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>'+zcCard()
   +'<div class="set"><h3>Copia de seguridad</h3><p class="hint">Tus datos se guardan en este navegador. Copia el código para llevarlos a otro móvil o recuperarlos.</p><div class="act" style="margin:0"><button class="btn sec sm" data-act="backup">Exportar o importar</button><button class="btn danger sm" data-act="reset">Borrar todo</button></div></div>'
   +'<div class="set"><h3>Cómo funciona</h3><p class="hint">Cada partido tiene un guion aleatorio de goles, descanso y tiempo añadido según el nivel de los equipos. El reloj avanza solo, aunque cierres la app: al volver verás lo que ha pasado. Puedes tocar un partido y editar su hora o su resultado.</p><p class="hint">Para tenerla como app: en Chrome abre el menú y pulsa "Añadir a la pantalla de inicio".</p></div>'}
@@ -13161,5 +13161,43 @@ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
 el.addEventListener('click',function(e){e.stopPropagation();if(e.target.tagName==='BUTTON'){delete st.id;keep();el.hidden=true;last=''}});
 addEventListener('resize',function(){if(!el.hidden)place()});
 setInterval(paint,1000);
+})();</script>
+<script>(function(){
+var ABC='23456789ABCDEFGHJKMNPQRSTUVWXYZ',KEYS=['cf_crests_v1','cf.fotos.v2'],LIFE=15*60000,SIZE=200000,busy=false;
+window.cfTxCard=function(){return'<div class="set"><h3>Transferir cuenta</h3><button class="pick" data-tx="make"><b>Generar código</b><small>En la cuenta que tiene tus datos.</small></button><button class="pick" data-tx="get"><b>Importar con código</b><small>En la cuenta que los va a recibir.</small></button></div>'};
+function ready(){if(CL.db&&CL.uid&&!CL.ro)return true;toast('Primero inicia sesión en tu cuenta');return false}
+function doc(id){return CL.db.doc('share/'+id)}
+async function make(){
+  var o={S:S,ls:{}};KEYS.forEach(function(k){var v=localStorage.getItem(k);if(v)o.ls[k]=v});
+  var g=await gz(JSON.stringify(o)),n=Math.ceil(g.s.length/(g.z?SIZE:60000)),size=g.z?SIZE:60000;
+  var code=Array.from(crypto.getRandomValues(new Uint8Array(8)),function(x){return ABC[x%ABC.length]}).join(''),exp=Date.now()+LIFE,id='tx-'+code;
+  toast('Preparando tus datos…');
+  for(var i=0;i<n;i++)await doc(id+'-'+i).set({owner:CL.uid,exp:exp,d:g.s.slice(i*size,(i+1)*size)});
+  await doc(id).set({owner:CL.uid,exp:exp,n:n,z:g.z});
+  setTimeout(async function(){try{await doc(id).delete();for(var i=0;i<n;i++)await doc(id+'-'+i).delete()}catch(e){}},LIFE);
+  var f=code.slice(0,4)+'-'+code.slice(4);
+  try{await navigator.clipboard.writeText(f)}catch(e){}
+  alert('Tu código es:\n\n'+f+'\n\nCaduca en 15 minutos. No se lo des a nadie.');
+}
+async function take(){
+  var code=(prompt('Escribe el código de transferencia')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!code)return;
+  var d=await doc('tx-'+code).get(),h=d.exists?d.data():null;
+  if(!h||Date.now()>h.exp){toast('Código no válido o caducado');return}
+  var parts=[];for(var i=0;i<h.n;i++)parts.push((await doc('tx-'+code+'-'+i).get()).data().d);
+  var o=JSON.parse(await gunz(parts.join(''),h.z)),x=o.S;
+  if(!x||!Array.isArray(x.teams)||!Array.isArray(x.comps)||!Array.isArray(x.matches))throw 0;
+  if(!confirm('Vas a importar '+x.teams.length+' equipos, '+x.comps.length+' competiciones y '+x.matches.length+' partidos.\nSe sustituirá la partida de esta cuenta. ¿Continuar?'))return;
+  var m=await readMeta();
+  bakLocal();
+  for(var k of KEYS)if(o.ls[k])localStorage.setItem(k,o.ls[k]);
+  var n=migrate(x);n.settings=Object.assign({speed:10,theme:'auto'},n.settings);
+  if(m){n.cid=m.cid;n.rev=Math.max(m.rev,n.rev||0)+1;CL.cloudRev=m.rev;CL.head=m;CL.keepHead=true}else{n.rev=(n.rev||0)+1;CL.cloudRev=-1;CL.head=null}
+  S=n;CL.sync=true;CL.st='ok';persistLocal();
+  toast('Importando…');await cloudPush();
+  setTimeout(function(){location.reload()},2000);
+}
+addEventListener('click',async function(e){var b=e.target.closest&&e.target.closest('[data-tx]');if(!b||busy||!ready())return;busy=true;
+  try{await(b.dataset.tx==='make'?make():take())}catch(x){console.warn(x);toast('No se pudo completar. Inténtalo otra vez')}busy=false},true);
 })();</script>
 </body></html>
