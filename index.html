@@ -6600,7 +6600,10 @@ async function ntfIcon(ids){const key=ids.join('|');if(NICO.has(key))return NICO
 let NBADGE='';
 function ntfBadge(){if(NBADGE)return NBADGE;try{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.scale(4,4);g.strokeStyle='#fff';g.lineWidth=2.2;g.lineCap=g.lineJoin='round';
   for(const m of IC.trophy.matchAll(/ d="([^"]+)"/g))g.stroke(new Path2D(m[1]));return NBADGE=c.toDataURL('image/png')}catch(e){return'badge-96.png'}}
-function ntfSys(title,body,tag,mid,side,vib){try{if(!(ntfCfg().sys&&window.Notification&&Notification.permission==='granted'))return false;
+window.cfOpenMatch=function(id,n){n=n||0;let ok=false;try{ok=!!MM.get(id)}catch(e){}if(ok)go({v:'match',id:id,tab:'i'});else if(n<40)setTimeout(()=>window.cfOpenMatch(id,n+1),500)};
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.cfMatch)window.cfOpenMatch(e.data.cfMatch)});
+{const mq=new URLSearchParams(location.search).get('m');if(mq){history.replaceState(history.state,'',location.pathname);setTimeout(()=>window.cfOpenMatch(mq),800)}}
+function ntfSys(title,body,tag,mid,side,vib){try{if(window.CFAndroid){window.CFAndroid.notify(title,body||'',String(tag),S.matches.some(x=>x.id===mid)?mid:'');return true}if(!(ntfCfg().sys&&window.Notification&&Notification.permission==='granted'))return false;
     const m=S.matches.find(x=>x.id===mid),ids=m?(side?[side==='h'?m.home:m.away]:[m.home,m.away]):(team(mid)?[mid]:[]);
     (async()=>{const o={body:body||'',badge:ntfBadge(),tag:tag,renotify:true,icon:ids.length?await ntfIcon(ids):'icon-192.png',data:{mid:m?mid:'x'}};if(vib)o.vibrate=vib;
       const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
@@ -6636,15 +6639,45 @@ function ntfScan(){const c=ntfCfg();if(!c.on&&!NST.size&&false)return;const now=
     if(!st.ht&&(ph.half===0||ph.half===2||fin)){st.ht=1;if(watch&&c.ht&&ph.half===0)ntfShow(m.id,'Descanso',line(45+s.a1)+(comp?'\n'+comp:''),'ht')}
     if(!st.h2&&(ph.half===2||fin)){st.h2=1;if(watch&&c.h2&&ph.half===2)ntfShow(m.id,'► Comienza la 2ª parte',line(ph.p)+(comp?'\n'+comp:''),'h2')}
     if(fin&&!st.ft){st.ft=1;if(watch&&c.ft)ntfShow(m.id,'Final del partido',line(1e9)+(comp?'\n'+comp:''),'ft');NST.set(m.id,{done:1})}}}
+/* APK: avisos programados para cuando la app está cerrada */
+window.cfPlan=function(){try{
+  if(ONL||!S)return[];const c=ntfCfg();if(!c.on)return[];
+  const now=Date.now(),spd=S.settings.speed||1,out=[];let changed=false;
+  for(const m of S.matches){
+    if(m.final||m.start>now+48*36e5||m.start<now-6*36e5)continue;
+    if(c.scope==='fav'&&!c.fav.includes(m.home)&&!c.fav.includes(m.away))continue;
+    const H=team(m.home),A=team(m.away);if(!H||!A)continue;
+    if(!m.script&&m.start>now)m.pre=1;
+    const had=!!m.script,s=ensure(m);if(!s)continue;if(!had)changed=true;
+    const h1=(45+s.a1)*60,br=BREAK*60,t90=h1+br+(45+s.a2)*60,T=(h1+t90-h1-br)/60;
+    const at=sec=>Math.round(m.start+sec*1000/spd);
+    const when=p=>{if(p<h1/60)return at(p*60);let x=p*60+br;if(s.et&&p>=T){x+=ETP*60;if(p>=T+ETH)x+=ETB*60}return at(x)};
+    const scoreAt=p=>{let h=0,a=0;for(const e of s.ev)if(e.t==='g'&&e.p<=p)e.side==='h'?h++:a++;return H.name+' '+h+'-'+a+' '+A.name};
+    const add=(t,k,title,body)=>{if(t>now)out.push({t:t,tag:m.id+k,mid:m.id,title:title,body:body})};
+    if(c.ko)add(m.start,'ko','Comienza el partido',H.name+' - '+A.name);
+    s.ev.forEach((e,i)=>{
+      const on={g:c.g,r:c.r,i:c.inj,y:c.y}[e.t];if(!on)return;
+      const x=e.pid&&PM.get(e.pid),who=x?x.p.n:(e.who||'Jugador'),tn=(e.side==='h'?H:A).name,min=evLabel(e.p,s.a1,s.et?s.a2:null);
+      const title=e.t==='g'?'¡GOL de '+tn+'! '+min:e.t==='r'?'Roja '+min+' · '+tn:e.t==='i'?'✚ Lesión '+min+' · '+tn:'Amarilla '+min+' · '+tn;
+      add(when(e.p),'e'+i,title,e.t==='g'?scoreAt(e.p)+'\n'+who+(e.pen?' (penalti)':''):who+'\n'+scoreAt(e.p))});
+    if(c.ht)add(at(h1),'ht','Descanso',scoreAt(h1/60-.001));
+    if(c.h2)add(at(h1+br),'h2','► Comienza la 2ª parte',scoreAt(h1/60-.001));
+    if(c.ft&&!s.et)add(at(t90),'ft','Final del partido',scoreAt(1e9));
+  }
+  if(changed){save();flushSave()}
+  return out.sort((a,b)=>a.t-b.t).slice(0,200);
+}catch(e){console.warn(e);return[]}};
+/* al volver, lo generado por adelantado se descarta si el partido no ha empezado (se puede cambiar la alineación) */
+window.cfUnplan=function(){try{if(ONL||!S)return;let ch=false;for(const m of S.matches)if(m.pre){if(m.start>Date.now())m.script=null;delete m.pre;ch=true}if(ch)save()}catch(e){console.warn(e)}};
 function comp_(id){const x=comp(id);return x?compTitle(x):''}
-function ntfCard(){const c=ntfCfg(),sup=typeof Notification!=='undefined',ok=sup&&Notification.permission==='granted'&&c.sys;
+function ntfCard(){const c=ntfCfg(),sup=typeof Notification!=='undefined',ok=!!window.CFAndroid||sup&&Notification.permission==='granted'&&c.sys;
   const row=(k,l)=>'<button class="pick" role="switch" aria-checked="'+!!c[k]+'" data-act="nf-t" data-k="'+k+'"><b>'+l+'</b><small>'+(c[k]?'Te llega':'No te llega')+'</small></button>';
   return'<div class="set"><h3>Notificaciones de partidos</h3>'+row('on','Todos los avisos')
   +(c.on?'<p class="hint">Toca las que no quieras recibir.</p><div class="stack" style="gap:6px">'+NTY.map(x=>row(x[0],x[1])).join('')+row('snd','Vibración')+'</div>'
   +'<p class="hint">De qué partidos</p><div class="dvch"><button class="chip" aria-pressed="'+(c.scope==='all')+'" data-act="nf-scope" data-v="all">Todos</button><button class="chip" aria-pressed="'+(c.scope==='fav')+'" data-act="nf-scope" data-v="fav">Solo mis equipos ('+c.fav.length+')</button></div>'
   +(c.scope==='fav'?'<p class="hint">Sigue equipos con la campana de la página de cada equipo.</p>':'')
   +'<button class="btn pri" data-act="nf-test">Probar notificación</button>'
-  +'<p class="hint">'+(ok?'Las notificaciones del móvil están activadas. ':'Pulsa Probar y acepta el permiso para recibirlas en el móvil. ')+'Solo llegan con la app abierta o en segundo plano.</p>':'')+'</div>'}
+  +'<p class="hint">'+(ok?'Las notificaciones del móvil están activadas. ':'Pulsa Probar y acepta el permiso para recibirlas en el móvil. ')+(window.CFAndroid?'También llegan con la app cerrada (partidos de las próximas 48 horas; no en partidas online).':'Solo llegan con la app abierta o en segundo plano.')+'</p>':'')+'</div>'}
 function ntfFavBtn(t){if(ONL)return'';const f=ntfCfg().fav.includes(t.id);return'<button class="ib'+(f?' fav':'')+'" data-act="nf-fav" data-id="'+t.id+'" aria-pressed="'+f+'" aria-label="'+(f?'Dejar de seguir':'Seguir equipo')+'">'+ic('bell')+'</button>'}
 /* ===== noticias, mercado de fichajes y premios ===== */
 const NWMAX=220,NWT={of:['Fichaje oficial','of'],ru:['Rumor','ru'],mt:['Partido','mt'],pr:['Premios','pr'],mk:['Mercado','mk'],ca:['Carrera','mk']};
@@ -10413,7 +10446,7 @@ function imgWeb(inpId,q0){const inp=document.getElementById(inpId);if(!inp)retur
   let key='';try{key=localStorage.getItem('iwKey')||''}catch(e){}
   const kb=o.querySelector('.iwk'),kh=o.querySelector('.iwkh'),kshow=v=>{kb.style.display=v?'flex':'none';kh.style.display=v?'':'none';o.querySelector('.iwg').style.display=v?'':'none'};kshow(!key);
   o.querySelector('.iwks').onclick=()=>{key=o.querySelector('.iwki').value.trim();if(!key)return;try{localStorage.setItem('iwKey',key)}catch(e){}kshow(false);go()};
-  const bn=o.querySelector('.iwb'),grid=L=>{gr.innerHTML='';st.textContent='';bn.style.display=L.length?'flex':'none';o.querySelector('.iwbt').textContent='Resultados de imágenes para "'+$q.value.trim()+'"';L.forEach(([u,t,full])=>{const b=document.createElement('button'),im=new Image();b.type='button';b.style.cssText='aspect-ratio:1;border-radius:12px;background:#fff;border:0;padding:0;overflow:hidden';let again=true;im.onerror=()=>{if(again){again=false;im.src='https://images.weserv.nl/?w=330&url='+encodeURIComponent(u)}else b.remove()};im.referrerPolicy='no-referrer';im.src=u;im.alt=t||'';im.style.cssText='width:100%;height:100%;object-fit:contain';b.appendChild(im);b.onclick=()=>full?pick(full,u):pick(u);gr.appendChild(b)})};
+  const bn=o.querySelector('.iwb'),grid=L=>{gr.innerHTML='';st.textContent='';bn.style.display=L.length?'flex':'none';o.querySelector('.iwbt').textContent='Resultados de imágenes para "'+$q.value.trim()+'"';L.forEach(([u,t,full])=>{const b=document.createElement('button'),im=new Image();b.type='button';b.style.cssText='aspect-ratio:1;border-radius:12px;background:#fff;border:0;padding:0;overflow:hidden';let again=true;im.onerror=()=>{if(again){again=false;im.src='https://images.weserv.nl/?w=330&url='+encodeURIComponent(u)}else b.remove()};im.referrerPolicy='no-referrer';im.src=u;im.alt=t||'';im.style.cssText='width:100%;height:100%;object-fit:contain';b.appendChild(im);if(/\.png($|[?#])/i.test(full||u)){b.style.position='relative';const tg=document.createElement('span');tg.textContent='PNG';tg.style.cssText='position:absolute;top:4px;left:4px;background:#111318;color:#fff;font:700 10px/1 sans-serif;padding:3px 5px;border-radius:5px;pointer-events:none';b.appendChild(tg)}b.onclick=()=>full?pick(full,u):pick(u);gr.appendChild(b)})};
   const useBlob=bl=>{const dt=new DataTransfer();dt.items.add(new File([bl],'imagen.png',{type:bl.type||'image/png'}));inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));close()};
   const useUrl=async u=>{try{if(!/^(https?:|data:image)/.test(u))throw 0;const bl=await(await fetch(u)).blob();if(!/^image/.test(bl.type))throw 0;useBlob(bl)}catch(e){st.textContent='Eso es un enlace que no se puede abrir. En Google, mantén pulsada la imagen y elige «Copiar imagen», o descárgala y súbela.'}};
   o.querySelector('.iwp').onclick=async()=>{try{for(const it of await navigator.clipboard.read()){const t=it.types.find(x=>x.startsWith('image/'));if(t)return useBlob(await it.getType(t))}await useUrl((await navigator.clipboard.readText()).trim())}catch(e){o.querySelector('.iwpi').style.display='';st.textContent='No se pudo leer el portapapeles. Mantén pulsado el recuadro de abajo y elige Pegar.'}};
@@ -10626,6 +10659,7 @@ player(el){openPlayer(el.dataset.id)},
 'pl-new'(el){openPlayerEdit(null,el.dataset.id)},
 'pl-edit'(el){openPlayerEdit(el.dataset.id)},
 'nf-t'(el){const k=el.dataset.k;ntfSet(k,!ntfCfg()[k]);if(k==='on'&&!NST.size)ntfScan();render()},'nf-scope'(el){ntfSet('scope',el.dataset.v);render()},'nf-fav'(el){const c=ntfCfg(),id=el.dataset.id,l=c.fav.includes(id)?c.fav.filter(x=>x!==id):c.fav.concat(id);ntfSet('fav',l);if(!c.on)ntfSet('on',true);toast(l.includes(id)?'Siguiendo a '+tn(id):'Ya no sigues a '+tn(id));render()},'nf-open'(el){el.remove();go({v:'match',id:el.dataset.id,tab:'i'})},'nf-test'(){const rm=S.teams.find(t=>t.short==='RMA'),go=()=>ntfShow(rm?rm.id:'x','Resultado RMA 1-0 FCB','Vinícius (RMA) 23\'','g');
+  if(window.CFAndroid)return go();
   if(typeof Notification==='undefined')return toast('Este navegador no permite notificaciones');
   try{Promise.resolve(Notification.requestPermission()).then(r=>{if(r==='granted'){ntfSet('sys',true);go()}else toast('Permite las notificaciones en los ajustes del móvil');render()}).catch(()=>toast('No disponible aquí'))}catch(e){toast('No disponible aquí')}},'nf-sys'(){try{Promise.resolve(Notification.requestPermission()).then(r=>{if(r==='granted'){ntfSet('sys',true);const ok=ntfSys('¡GOL! 23\'','Así te llegarán los avisos','prueba');toast(ok?'Avisos del móvil activados':'Permiso dado, pero este móvil no deja mostrarlos desde aquí')}else toast('Este navegador no deja activar avisos del móvil desde aquí');render()}).catch(()=>toast('No disponible aquí'))}catch(e){toast('No disponible aquí')}},'lt'(el){UI.lt=el.dataset.v;render()},'fc-open'(el){openFace(el.dataset.id)},'fm-t'(el){const k=el.dataset.k,z=fmSet();z.has(k)?z.delete(k):z.add(k);render()},'fc-tab'(el){if(FE){FE.tab=el.dataset.v;fcDraw()}},'fc-set'(el){if(!FE)return;FE.fc[el.dataset.k]=+el.dataset.v;fcDraw()},'fc-rnd'(){if(!FE)return;FE.fc=faceRandom();fcDraw()},'fc-auto'(){fcSave(true)},'fc-save'(){fcSave(false)},
 'pl-save'(){savePlayer()},
@@ -13118,21 +13152,21 @@ addEventListener('click',e=>{if(block&&e.target.closest&&e.target.closest('#ntf'
 #cfIns button{display:block;width:100%;padding:13px;border:0;border-radius:12px;font:600 15px var(--ui);cursor:pointer;background:none;color:var(--muted)}
 #cfIns button.ok{background:var(--accent);color:var(--accent-ink)}
 </style>
-<div id="cfIns" hidden role="dialog" aria-modal="true" aria-labelledby="cfInsT"><div class="box"><img src="icon-192.png" alt="Create Football"><h2 id="cfInsT">¿Quieres instalar la app?</h2><p id="cfInsP">Juega a pantalla completa y ábrela desde tu inicio.</p><button class="ok" data-cf="install">Instalar</button><button data-cf="no">Ahora no</button></div></div>
+<div id="cfIns" hidden role="dialog" aria-modal="true" aria-labelledby="cfInsT"><div class="box"><img src="icon-192.png" alt="Create Football"><h2 id="cfInsT">¿Quieres instalar la app?</h2><p id="cfInsP">Juega a pantalla completa y ábrela desde tu inicio.</p><button class="ok" data-cfins="install">Instalar</button><button data-cfins="no">Ahora no</button></div></div>
 <script>(function(){
 var box=document.getElementById('cfIns'),txt=document.getElementById('cfInsP');
-function app(){return ['standalone','fullscreen','minimal-ui','window-controls-overlay'].some(function(m){return matchMedia('(display-mode: '+m+')').matches&&!(m==='fullscreen'&&document.fullscreenElement)})||navigator.standalone===true}
+function app(){return !!window.CFAndroid||['standalone','fullscreen','minimal-ui','window-controls-overlay'].some(function(m){return matchMedia('(display-mode: '+m+')').matches&&!(m==='fullscreen'&&document.fullscreenElement)})||navigator.standalone===true}
 function mark(v){try{v?localStorage.setItem('cf.inst','1'):localStorage.removeItem('cf.inst')}catch(e){}}
 function installed(){if(app()){mark(true);return true}if(window.cfPrompt){mark(false);return false}try{if(localStorage.getItem('cf.inst'))return true}catch(e){}return window.cfDone===true}
 installed();
-window.cfInstallCard=function(){return installed()?'':'<div class="set"><h3>Instalar app</h3><button class="pick" data-cf="open"><b>Instalar app</b><small>Juega a pantalla completa y ábrela desde tu inicio.</small></button></div>'};
+window.cfInstallCard=function(){return installed()?'':'<div class="set"><h3>Instalar app</h3><button class="pick" data-cfins="open"><b>Instalar app</b><small>Juega a pantalla completa y ábrela desde tu inicio.</small></button></div>'};
 function show(){if(installed())return;txt.textContent='Juega a pantalla completa y ábrela desde tu inicio.';box.hidden=false}
 function install(){
   var p=window.cfPrompt;
   if(!p){txt.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?'En Safari, pulsa Compartir y después «Añadir a pantalla de inicio».':'Abre el menú del navegador y elige «Instalar aplicación» o «Añadir a pantalla de inicio».';box.hidden=false;return}
   box.hidden=true;window.cfPrompt=null;p.prompt();
 }
-addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-cf]');if(!b)return;var a=b.getAttribute('data-cf');if(a==='no')box.hidden=true;else install()},true);
+addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-cfins]');if(!b)return;var a=b.getAttribute('data-cfins');if(a==='no')box.hidden=true;else install()},true);
 addEventListener('appinstalled',function(){window.cfDone=true;mark(true);box.hidden=true});
 setTimeout(show,4000);setInterval(show,40*60*1000);
 })();</script>

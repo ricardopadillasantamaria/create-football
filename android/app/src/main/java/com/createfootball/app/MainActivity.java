@@ -23,6 +23,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private String bridge = "";
     private boolean asked;
+    private boolean loaded;
+    private String pending;
     private ValueCallback<Uri[]> fileCallback;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -54,6 +56,11 @@ public class MainActivity extends Activity {
         // Que Android no duerma la web mientras hay burbujas
         web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                loaded = true;
+                v.evaluateJavascript("window.cfUnplan&&window.cfUnplan()", null);
+                if (pending != null) { goMatch(pending); pending = null; }
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (r.getUrl().toString().startsWith(URL)) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
@@ -75,9 +82,32 @@ public class MainActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.addView(web);
         setContentView(root);
+        web.addJavascriptInterface(new Bridge(), "CFAndroid");
+        pending = getIntent().getStringExtra("mid");
         web.loadUrl(URL);
         if (Build.VERSION.SDK_INT >= 33)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
+    }
+
+    /** Avisos del juego como notificaciones de Android. */
+    class Bridge {
+        @JavascriptInterface public void notify(String title, String body, String tag, String mid) {
+            // En segundo plano, los partidos programados ya los avisa la alarma
+            if (!visible && Alarms.planned(MainActivity.this, mid)) return;
+            Alarms.show(MainActivity.this, title, body, tag, mid);
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String mid = intent.getStringExtra("mid");
+        if (mid == null || mid.isEmpty()) return;
+        if (loaded) goMatch(mid); else pending = mid;
+    }
+
+    private void goMatch(String id) {
+        if (id.isEmpty()) return;
+        web.evaluateJavascript("window.cfOpenMatch&&window.cfOpenMatch(" + JSONObject.quote(id) + ")", null);
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -137,9 +167,22 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(watch);
     }
 
-    @Override protected void onStart() { super.onStart(); visible = true; }
+    @Override protected void onStart() {
+        super.onStart();
+        visible = true;
+        // Con la app delante avisa el propio juego
+        Alarms.cancel(this);
+        web.evaluateJavascript("window.cfUnplan&&window.cfUnplan()", null);
+    }
 
-    @Override protected void onStop() { super.onStop(); visible = false; }
+    @Override protected void onStop() {
+        super.onStop();
+        visible = false;
+        if (loaded) web.evaluateJavascript("window.cfPlan?window.cfPlan():[]", json -> {
+            if (visible) return;
+            try { Alarms.schedule(getApplicationContext(), new JSONArray(json)); } catch (Exception ignored) { }
+        });
+    }
 
     // Atrás no cierra la app: la deja en segundo plano para que el marcador siga
     @Override public void onBackPressed() {
