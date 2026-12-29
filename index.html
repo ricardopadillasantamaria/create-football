@@ -13477,7 +13477,7 @@ function raceRun(btn){
   const original=[...body.rows],rows={};original.forEach(tr=>{const a=tr.querySelector('.tlink');if(a)rows[a.dataset.id]=tr});
   if(ids.some(id=>!rows[id]))return;
   const saved=original.map(tr=>tr.innerHTML),zones=original.map(tr=>{const q=tr.querySelector('.q');return q?q.className:''}),label=btn.textContent;
-  const dur=Math.max(900,Math.min(1600,45000/rounds.length));let timer;
+  const dur=3000;let timer;
   function show(k){
     const before=new Map(original.map(tr=>[tr,tr.getBoundingClientRect().top]));
     F[k].order.forEach((id,i)=>{const tr=rows[id],q=F[k].st[id],td=tr.cells;body.appendChild(tr);
@@ -13487,11 +13487,11 @@ function raceRun(btn){
       if(q.add){const s=document.createElement('small');s.textContent=' +'+q.add;s.style.color='var(--accent)';td[5].appendChild(s)}
       let bar=tr.querySelector('.q');
       if(zones[i]){if(!bar){bar=document.createElement('span');tr.querySelector('.rowt').prepend(bar)}bar.className=zones[i]}else if(bar)bar.remove()});
-    original.forEach(tr=>{const dy=before.get(tr)-tr.getBoundingClientRect().top;if(dy&&tr.animate)tr.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:600,easing:'ease-in-out'})});
+    original.forEach(tr=>{const dy=before.get(tr)-tr.getBoundingClientRect().top;if(dy&&tr.animate)tr.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:1500,easing:'cubic-bezier(.45,0,.25,1)'})});
     btn.textContent='■ Parar · '+(k===0?'Salida':typeof rounds[k-1]==='number'?'Jornada '+rounds[k-1]:rounds[k-1])}
   function stop(){clearTimeout(timer);raceStop=null;original.forEach((tr,i)=>{tr.innerHTML=saved[i];body.appendChild(tr)});btn.textContent=label}
   stop.btn=btn;raceStop=stop;
-  let k=0;(function step(){if(!body.isConnected){raceStop=null;return}show(k);k++;timer=setTimeout(k<F.length?step:stop,k<F.length?dur:2500)})()}
+  let k=0;(function step(){if(!body.isConnected){raceStop=null;return}show(k);k++;timer=setTimeout(k<F.length?step:stop,k<F.length?dur:5000)})()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-race]');if(b)raceRun(b)});
 </script>
 </body></html>

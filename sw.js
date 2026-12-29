@@ -1,4 +1,4 @@
-const C='cf-v15';
+const C='cf-v16';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','config.js','ver.html','manifest.webmanifest','icon-192.png','badge-96.png','favicon.png','icon-maskable.png','apple-touch-icon.png','icon-512.png'].map(u=>new Request(u,{cache:'reload'})))))});
 // Borra las copias antiguas para que sin conexión no salga una versión vieja
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('cf-')&&k!==C).map(k=>caches.delete(k)))).then(()=>clients.claim())));
