@@ -10170,6 +10170,11 @@ async function gz(str){try{if(typeof CompressionStream==='undefined')throw 0;con
   return{z:1,s:b64(new Uint8Array(await new Response(w.readable).arrayBuffer()))}}catch(e){return{z:0,s:str}}}
 async function gunz(s,z){if(!z)return s;const d=new DecompressionStream('gzip'),wr=d.writable.getWriter();wr.write(unb64(s));wr.close();return await new Response(d.readable).text()}
 const cbase=()=>'data/users/'+CL.uid+'/';
+/* última versión de la nube con la que este dispositivo estuvo al día, y lo que se guarda fuera de la partida (escudos y fotos) */
+const synced=(cid,v)=>{const k='cf.sync.'+CL.uid+'.'+cid;try{if(v!==undefined)localStorage.setItem(k,v);else{const r=localStorage.getItem(k);return r===null?null:+r}}catch(e){return null}};
+const EXTRA=['cf_crests_v1','cf.fotos.v2'];
+const extraGet=()=>{const o={};for(const k of EXTRA)try{const v=localStorage.getItem(k);if(v)o[k]=v}catch(e){}return o};
+const extraPut=o=>{for(const k of EXTRA)if(o&&o[k])try{localStorage.setItem(k,o[k])}catch(e){}};
 const nTour=()=>topComps().length+S.systems.length+S.conts.length;
 const dotCls=()=>CL.st==='ok'?'ok':(CL.st==='err'||CL.st==='conflict'||CL.st==='ro'||CL.st==='perr')?'err':'';
 const initial=()=>CL.name?CL.name.trim()[0].toUpperCase():'P';
@@ -10191,8 +10196,8 @@ function setErr(e){const c=e&&e.code;CL.busy=false;
   else{CL.st='err';CL.msg=c==='resource_exhausted'?'Demasiadas operaciones seguidas. Reintento en un minuto.':'No hay conexión con la nube. Reintento en un momento.';
     if(CL.tries++<5&&(CL.db||hasCl())){clearTimeout(CL.tmr);CL.tmr=setTimeout(()=>{if(CL.db&&CL.sync)cloudPush();else cloudInit()},c==='resource_exhausted'?60000:30000)}}
   uiCloud()}
-function cloudQueue(){if(blocked())return;clearTimeout(CL.tmr);
-  CL.tmr=setTimeout(cloudPush,Math.max(5000,12000-(Date.now()-CL.lastPush)))}
+function cloudQueue(){if(blocked()||CL.due>Date.now())return;clearTimeout(CL.tmr);
+  const d=Math.max(5000,12000-(Date.now()-CL.lastPush));CL.due=Date.now()+d;CL.tmr=setTimeout(cloudPush,d)}
 /* lee una generación entera y la valida. missing/corrupt = datos malos; cualquier otro error = problema de conexión */
 async function readState(m){const n=m.n|0,parts=new Array(n);if(!(n>0))throw{code:'missing',message:'sin datos'};
   for(let i=0;i<n;i+=4){await Promise.all(Array.from({length:Math.min(4,n-i)},async(_,j)=>{const d=await CL.db.doc(chId(m,i+j)).get();if(!d.exists)throw{code:'missing',message:'faltan datos'};parts[i+j]=d.data().d}))}
@@ -10221,7 +10226,7 @@ async function cloudPush(){
     if(m0){/* comprobación justo antes de escribir: ¿sigue siendo la misma partida y nadie la ha cambiado desde otro sitio? */
       if(m0.cid!==S.cid){CL.busy=false;CL.sync=false;CL.pend=false;openConflict(m0);return}
       if(m0.rev>CL.cloudRev&&m0.by!==CL.did){CL.busy=false;CL.sync=false;CL.pend=false;CL.head=m0;if(rev<=CL.cloudRev)await cloudPull(m0);else openConflict(m0);return}}
-    const g=await gz(JSON.stringify(S)),size=g.z?200000:60000,parts=[];for(let i=0;i<g.s.length;i+=size)parts.push(g.s.slice(i,i+size));
+    const g=await gz(JSON.stringify(Object.assign({},S,{extra:extraGet()}))),size=g.z?200000:60000,parts=[];for(let i=0;i<g.s.length;i+=size)parts.push(g.s.slice(i,i+size));
     let free=true;
     for(;;){try{wrote=0;for(let i=0;i<parts.length;i++){await CL.db.doc(chId({gen},i)).set({d:parts[i]});wrote=i+1}break}
       catch(e){if(e&&e.code==='quota_exceeded'&&free&&m0&&m0.prev){CL.junk.push({g:gen,n:wrote+1});free=false;if(await freeBackup(m0)){gen=newGen();continue}CL.junk.pop()}throw e}}
@@ -10233,7 +10238,7 @@ async function cloudPush(){
     const jl=junkList(m0,drop);
     const nm=JSON.parse(JSON.stringify({v:3,cid:S.cid,rev,t:Date.now(),by:CL.did,gen,n:parts.length,z:g.z,nc:nTour(),nm:S.matches.length,prev,junk:jl}));
     await CL.db.doc(cbase()+'save').set(nm);committed=true;
-    CL.cloudRev=rev;CL.head=nm;CL.t=nm.t;CL.st='ok';CL.tries=0;CL.busy=false;if(CL.full){CL.full=false;memSoon(500)}CL.keepHead=false;CL.skipHead=false;CL.junk.length=0;uiCloud();
+    CL.cloudRev=rev;synced(S.cid,rev);CL.head=nm;CL.t=nm.t;CL.st='ok';CL.tries=0;CL.busy=false;if(CL.full){CL.full=false;memSoon(500)}CL.keepHead=false;CL.skipHead=false;CL.junk.length=0;uiCloud();
     cloudClean(jl).catch(()=>{});
     if(CL.pend||(S.rev||0)>rev){CL.pend=false;cloudQueue()}
   }catch(e){if(!committed&&wrote)CL.junk.push({g:gen,n:wrote+1});setErr(e)}}
@@ -10249,9 +10254,9 @@ async function cloudPull(m,o2){o2=o2||{};if(ONL)return;clearTimeout(CL.ptmr);CL.
   try{try{o=await readState(m)}catch(e){if(!o2.noFb&&m.prev&&e&&(e.code==='missing'||e.code==='corrupt')){o=await readState(m.prev);fb=true}else throw e}}catch(e){return pullFail(e,m)}
   const base=o2.base!=null?o2.base:m.rev,cid=m.cid;
   try{if(S&&S.rev>0&&(S.cid!==cid||(S.rev||0)>CL.cloudRev))bakLocal();
-    const n=migrate(o);n.settings=Object.assign({speed:10,theme:'dark'},n.settings);n.cid=cid;n.rev=o2.rev!=null?o2.rev:(fb?base+1:base);S=n}catch(e){return pullFail({code:'corrupt'},m)}
+    const n=migrate(o);n.settings=Object.assign({speed:10,theme:'dark'},n.settings);extraPut(n.extra);delete n.extra;n.cid=cid;n.rev=o2.rev!=null?o2.rev:(fb?base+1:base);S=n}catch(e){return pullFail({code:'corrupt'},m)}
   PLC.clear();reindex();applyTheme();
-  CL.cloudRev=base;CL.t=m.t;CL.head=o2.head||m;CL.sync=true;CL.skipHead=fb;CL.keepHead=!!o2.keep;CL.ptries=0;CL.st='ok';
+  CL.cloudRev=base;synced(cid,base);CL.t=m.t;CL.head=o2.head||m;CL.sync=true;CL.skipHead=fb;CL.keepHead=!!o2.keep;CL.ptries=0;CL.st='ok';
   try{if(archiveSweep()&&o2.rev==null)S.rev=Math.max(S.rev||0,base+1)}catch(e){}
   persistLocal();NAV.stack=[];render();
   toast(fb?'La última copia de tu cuenta estaba dañada. He cargado la anterior ('+lbl(m.prev.t)+').':(o2.msg||'Partida cargada desde tu cuenta'));
@@ -10289,7 +10294,13 @@ async function cloudInit(){
     const m=await readMeta();
     if(!m){CL.cloudRev=-1;CL.head=null;CL.sync=true;CL.st='ok';if((S.rev||0)>0)await cloudPush()}
     else{CL.cloudRev=m.rev;CL.t=m.t;CL.head=m;
-      if(S.cid===m.cid){if((S.rev||0)<m.rev)await cloudPull(m);else{CL.sync=true;CL.st='ok';if((S.rev||0)>m.rev)await cloudPush()}}
+      if(S.cid===m.cid){const L=synced(m.cid),r=S.rev||0;
+        /* si la nube cambió desde otro sitio, nunca se pisa sin preguntar */
+        /* la primera vez, si este dispositivo tiene más que la nube, también se pregunta */
+        const mas=L===null&&(S.matches.length>(m.nm||0)||nTour()>(m.nc||0));
+        if(!mas&&(L===null?r<m.rev:(m.rev!==L&&r<=L)))await cloudPull(m);
+        else if(mas||(L===null?r>m.rev:m.rev!==L))openConflict(m);
+        else{CL.sync=true;CL.st='ok';synced(m.cid,m.rev);if(r>m.rev)await cloudPush()}}
       else if(!(S.rev>0))await cloudPull(m);
       else openConflict(m)}
     if(CL.st!=='off'&&!CL.unsub)CL.unsub=db.doc(cbase()+'save').onSnapshot(onMeta,()=>{CL.unsub=null});
