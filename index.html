@@ -5654,7 +5654,11 @@ function olInit(L){const key=L.mem.join(',')+L.cfg.q;if(ONL&&ONL.initKey===key)r
   for(const[pos,k]of[['POR',2],['DEF',6],['MED',6],['DEL',4]]){const list=pool.filter(p=>p.p===pos).sort((a,b)=>b.l-a.l||(a.id<b.id?-1:1));let i=0;
     for(let r=0;r<k;r++){const order=r%2?mem.slice().reverse():mem;for(const u of order){const p=list[i++];if(p)out.get(u).push(p.id)}}}
   if(ONL){ONL.init=out;ONL.initKey=key}return out}
-function olFixtures(lid,mem,cfg){const rs=roundRobin(mem),all=cfg.dbl?rs.concat(rs.map(r=>r.map(([h,a])=>[a,h]))):rs,tmp={start:cfg.start,gap:cfg.gap,slots:cfg.slots&&cfg.slots.length?cfg.slots:null},stag=cfg.gap>=864e5?72e5:0,out=[];
+function olGroups(mem,cfg){const n=mem.length;let k=1;
+  if(cfg.fmt==='grupos'){while(k*2<=Math.floor(n/4))k*=2}else if(cfg.fmt==='div')k=Math.max(1,Math.min(+cfg.nd||2,Math.floor(n/2)));
+  const g=Array.from({length:k},()=>[]);mem.forEach((u,i)=>g[cfg.fmt==='div'?Math.floor(i*k/n):i%k].push(u));return g}
+function olFixtures(lid,mem,cfg){if(cfg.fmt==='copa')return[];
+  const gs=olGroups(mem,cfg).map(g=>roundRobin(g)),rs=Array.from({length:Math.max(...gs.map(g=>g.length))},(_,j)=>gs.flatMap(g=>g[j]||[])),all=cfg.dbl?rs.concat(rs.map(r=>r.map(([h,a])=>[a,h]))):rs,tmp={start:cfg.start,gap:cfg.gap,slots:cfg.slots&&cfg.slots.length?cfg.slots:null},stag=cfg.gap>=864e5?72e5:0,out=[];
   all.forEach((row,j)=>{const T=useSlots(tmp)?roundTimes(tmp,j,row.length):row.map((_,i)=>cfg.start+j*cfg.gap+(i%3)*stag);row.forEach(([h,a],i)=>out.push({i:lid+'-'+j+'-'+i,r:j+1,h,a,t:Math.round(T[i])}))});return out}
 /* repetición de todo lo ocurrido (compras, ventas, sueldos, premios) hasta un instante */
 function olReplay(upTo){const o=ONL,L=o.L,cfg=L.cfg,mem=L.mem,init=olInit(L),ros=new Map(mem.map(u=>[u,init.get(u).slice()])),own=new Map(),money=new Map(mem.map(u=>[u,cfg.budget]));
@@ -5678,18 +5682,48 @@ function olReplay(upTo){const o=ONL,L=o.L,cfg=L.cfg,mem=L.mem,init=olInit(L),ros
   return{ros,own,money,wk,ok:okmap}}
 function olRoster(pids,wk){const used=new Set();return pids.map(id=>{const b=OLPM.get(id);let u=b.u;if(u==null||used.has(u)){u=1;while(used.has(u))u++}used.add(u);return{id,n:b.n,p:b.p,u,l:olLvl(b,wk)}})}
 function olBuild(){const o=ONL,L=o.L;if(!(L&&L.status==='live'&&o.fx&&L.mem))return;olPool();
-  if(o.builtFx!==o.fx||o.builtId!==L.started){o.builtFx=o.fx;o.builtId=L.started;o.init=null;
+  if(o.builtFx!==o.fx||o.builtId!==L.started+':'+(L.cfg.season||0)){o.builtFx=o.fx;o.builtId=L.started+':'+(L.cfg.season||0);o.init=null;
     S.comps=[{id:o.lid,name:L.name,type:'liga',teams:L.mem.map(u=>'o'+u),dbl:!!L.cfg.dbl,start:L.cfg.start,gap:L.cfg.gap,hue:205,created:L.created||0,zn:{cl:0,el:0,co:0,dn:0,up:0}}];
     S.matches=o.fx.map(f=>({id:f.i,cid:o.lid,home:'o'+f.h,away:'o'+f.a,start:f.t,final:false,script:null,stage:'liga',rd:f.r,round:'Jornada '+f.r}));
     const rs=new Map();o.fx.forEach(f=>{if(!rs.has(f.r)||rs.get(f.r)>f.t)rs.set(f.r,f.t)});o.rs=[...rs.values()].sort((a,b)=>a-b);
+    const g=olGroups(L.cfg.ord||L.mem,L.cfg);if(g.length>1)S.comps[0].groups=g.map(x=>x.map(u=>'o'+u));const z=L.cfg.season||0;o.fx.forEach((f,i)=>{if((f.z||0)!==z)S.matches[i].stage='ko'});o.base=S.matches.filter(m=>m.stage!=='ko');o.rsBase=o.rs.slice();
     S.teams=[];reindex()}
   for(const m of S.matches)if(!m.script&&o.sc.has(m.id))m.script=o.sc.get(m.id);
-  o.rep=olReplay(Date.now());const wk=o.rep.wk;
+  olKO();o.rep=olReplay(Date.now());const wk=o.rep.wk;
   S.teams=L.mem.map(u=>{const mm=o.mem.get(u)||{},cb=mm.club||{},t={id:'o'+u,name:cb.name||mm.name||'Club',short:cb.short||'CLB',kind:'custom',c1:cb.c1||'#2563eb',c2:cb.c2||'#fff',str:70,roster:olRoster(o.rep.ros.get(u),wk)};
     if(cb.img)t.img=cb.img;if(mm.lu&&mm.lu.length)t.lu={xi:mm.lu};t.str=eff(t);return t});
   reindex();o.ver++}
+const olDone=m=>{if(!m.script)return false;const st=phase(m).st;return st!=='prog'&&st!=='live'};
+function olKO(){const o=ONL,L=o.L,f=L.cfg.fmt,c=S.comps[0];o.ko=[];o.champ=null;o.wait=null;o.rs=(o.rsBase||[]).slice();if(f!=='copa'&&f!=='grupos')return;
+  S.matches=o.base.slice();reindex();let ids,t;
+  if(f==='copa'){ids=L.mem.map(u=>'o'+u).sort((a,b)=>hash(a+o.lid)-hash(b+o.lid));t=L.cfg.start}
+  else{o.wait=o.base;if(!o.base.length||!o.base.every(olDone))return;
+    const G=c.groups?c.groups.map((_,i)=>table(c,i)):[table(c)];
+    ids=G.length>1?G.flatMap((x,i)=>[x[0].id,G[(i+1)%G.length][1].id]):table(c).slice(0,L.mem.length>=4?4:2).map(r=>r.id);
+    if(G.length===1&&ids.length===4)ids=[ids[0],ids[3],ids[1],ids[2]];
+    t=Math.max(...o.base.map(m=>m.start))+L.cfg.gap}
+  let size=1;while(size<ids.length)size*=2;let byes=size-ids.length;
+  for(let k=0;ids.length>1;k++,t+=L.cfg.gap){const name={2:'Final',4:'Semifinales',8:'Cuartos',16:'Octavos'}[size>>k]||'Ronda '+(k+1),next=ids.slice(0,byes),play=ids.slice(byes),ms=[];byes=0;
+    for(let i=0;i<play.length;i+=2){const id=o.lid+'-K'+k+'-'+i/2,m={id,cid:o.lid,home:play[i],away:play[i+1],start:t,final:false,script:o.sc.get(id)||null,stage:'ko',rd:100+k,round:name};ms.push(m);S.matches.push(m)}
+    reindex();o.ko.push({name,ms});o.rs.push(t);o.wait=ms;if(!ms.every(olDone))return;
+    ms.forEach(m=>{const r=sc(m);if(r.h===r.a)r.ph.s.pk=hash(m.id)%2?[5,4]:[4,5];next.push(winner(m))});ids=next}
+  o.champ=ids[0];o.wait=null}
+function olTabla(c){const o=ONL,f=o.L.cfg.fmt;let h='<div class="olcomp" style="--tc:'+esc(o.L.cfg.color||'#1d4ed8')+'">';
+  const cur=o.base||[];
+  if((f==='div'||f==='liga'||!f)&&olIsHost()&&cur.length&&cur.every(olDone))h+='<div class="act"><button class="btn pri" data-act="ol-season">'+(f==='div'?'Aplicar ascensos y descensos y empezar temporada':'Empezar nueva temporada')+'</button></div>';
+  if(o.L.cfg.hist)h+='<h3>Campeones anteriores</h3>'+o.L.cfg.hist.map(x=>'<p>Temporada '+x.s+': '+esc(x.n)+'</p>').join('');
+  if(o.champ)h+='<h3>Campeón: '+esc(tn(o.champ))+'</h3>';
+  o.ko.slice().reverse().forEach(r=>h+='<h3>'+r.name+'</h3>'+stack(r.ms,false));
+  if(f!=='copa'){if(c.groups)c.groups.forEach((_,i)=>h+='<h3>'+(f==='div'?(i+1)+'.ª División':'Grupo '+GL[i])+'</h3>'+tableHTML(c,table(c,i),1));else h+='<h3>Clasificación</h3>'+tableHTML(c,table(c),0)}
+  return h+'</div>'}
+async function olSeason(){const o=ONL,L=o.L,c=S.comps[0];if(!olIsHost()||o.busy||!o.base.every(olDone))return;o.busy=true;
+  const tabs=(c.groups?c.groups.map((_,i)=>table(c,i)):[table(c)]).map(t=>t.map(r=>r.id.slice(1))),names=(c.groups?c.groups.map((_,i)=>table(c,i)):[table(c)]).map(t=>tn(t[0].id));
+  for(let i=0;i<tabs.length-1;i++){const n=Math.min(tabs[i].length,tabs[i+1].length)>=4?2:1,down=tabs[i].splice(-n),up=tabs[i+1].splice(0,n);tabs[i].push(...up);tabs[i+1].unshift(...down)}
+  const season=(L.cfg.season||0)+1,start=Math.ceil((Date.now()+Math.min(L.cfg.gap,864e5))/6e4)*6e4,cfg=Object.assign({},L.cfg,{season,start,ord:tabs.flat(),hist:(L.cfg.hist||[]).concat({s:season,n:names.join(' · ')})});
+  const base=Math.max(...o.fx.map(f=>f.r)),next=olFixtures(o.lid,cfg.ord,cfg).map(f=>Object.assign(f,{i:f.i+'-s'+season,r:f.r+base,z:season}));
+  try{await CL.db.doc('ol/'+o.lid+'/fx/main').set({l:o.fx.filter(f=>(f.z||0)<season).concat(next)});await CL.db.doc('ol/'+o.lid).update({cfg});toast('Temporada '+(season+1)+' en marcha')}catch(e){toast('No se pudo crear la temporada')}o.busy=false}
 function olSync(){if(ONL){ONL.dirty=true;ONL.ver++}}
-function olStep(){const o=ONL;if(!o)return;if(o.dirty){o.dirty=false;olBuild()}olGen()}
+function olStep(){const o=ONL;if(!o)return;if(o.wait&&o.wait.length&&o.wait.every(olDone))o.dirty=true;if(o.dirty){o.dirty=false;olBuild()}olGen()}
 /* el primer navegador que ve empezar un partido genera su guion y lo comparte */
 function olScriptFor(m){const o=ONL,rep=olReplay(m.start),wk=rep.wk,old=new Map();
   S.teams.forEach(t=>{old.set(t.id,t.roster);const pids=rep.ros.get(t.id.slice(1));if(pids){t.roster=olRoster(pids,wk);t.str=eff(t)}});
@@ -5773,7 +5807,8 @@ function ocHTML(){const o=OC,n=(k,l,opts)=>fld(l,selH(o,k,'data-oc',opts));
   return sheetHead('Nueva liga')
   +'<div class="field"><label for="ocName">Nombre de la liga</label><input type="text" id="ocName" data-oc="name" value="'+esc(o.name)+'" placeholder="Liga de los colegas" maxlength="40"></div>'
   +'<div class="lbl">Tipo de economía</div><div class="opres">'+pre('cl','Clásica','150 M€ y 15 M€ por jornada')+pre('rich','Millonarios','500 M€, plantillas top')+pre('aus','Austera','50 M€, plantillas modestas')+'</div>'
-  +'<div class="field">'+fld('Managers (máximo)',selH(o,'max','data-oc',[2,3,4,5,6,8,10,12].map(x=>[x,x])))+'</div>'
+  +'<div class="field">'+fld('Managers (máximo)',selH(o,'max','data-oc',[2,3,4,5,6,8,10,12,16,20,24,28,32,36,40].map(x=>[x,x])))+'</div>'
+  +'<h3 class="lh3">Competición</h3><div class="row2">'+n('fmt','Formato',[['liga','Liga'],['grupos','Champions: grupos y eliminatorias'],['copa','Copa eliminatoria'],['div','Divisiones']])+n('nd','Divisiones (si las usas)',[2,3,4,5].map(x=>[x,x]))+'</div>'+fld('Color del torneo','<input type="color" data-oc="color" value="'+(o.color||'#1d4ed8')+'">')
   +'<h3 class="lh3" style="margin-top:6px">Calendario</h3><div class="lbl">Primer partido</div><div class="row2" style="margin-top:6px"><input type="date" data-oc="date" value="'+o.date+'" aria-label="Fecha"><input type="time" data-oc="time" value="'+o.time+'" aria-label="Hora"></div>'
   +'<div class="chips" style="padding-block:8px"><button class="chip" data-act="oc-t" data-v="10">En 10 min</button><button class="chip" data-act="oc-t" data-v="60">En 1 hora</button><button class="chip" data-act="oc-t" data-v="tm">Mañana 21:00</button></div>'
   +'<div class="lbl">Una jornada cada…</div><div class="row2" style="margin-top:6px"><input type="number" data-oc="gapN" min="1" max="999" value="'+o.gapN+'" aria-label="Cantidad"><select data-oc="gapU" aria-label="Unidad">'+[['m','minutos'],['h','horas'],['d','días']].map(u=>'<option value="'+u[0]+'"'+(o.gapU===u[0]?' selected':'')+'>'+u[1]+'</option>').join('')+'</select></div>'
@@ -5799,7 +5834,7 @@ async function cfSave(){const name=(CF.name||'').trim();if(!name){toast('Pon nom
   const club={name,short:((CF.short||name).trim().slice(0,4)).toUpperCase(),c1:CF.c1,c2:CF.c2};if(CF.img)club.img=CF.img;const db=CL.db,mode=CF.mode;
   try{
     if(mode==='create'){const c=OC,start=new Date(c.date+'T'+c.time).getTime(),gap=Math.max(1,+c.gapN||1)*({m:6e4,h:36e5,d:864e5}[c.gapU]);
-      const cfg={budget:+c.budget,inc:+c.inc,bw:+c.bw,bd:+c.bd,bg:+c.bg,q:c.q,sale:(+c.sale)/100,mk:+c.mk,max:+c.pmax,min:14,dbl:!!c.dbl,speed:+c.speed,start:isNaN(start)?Date.now()+6e5:start,gap,slots:c.gapU==='d'&&c.slots.length?c.slots.map(s=>({d:s.d,t:s.t})):[]};
+      const cfg={fmt:c.fmt||'liga',nd:+c.nd||2,color:c.color||'#1d4ed8',budget:+c.budget,inc:+c.inc,bw:+c.bw,bd:+c.bd,bg:+c.bg,q:c.q,sale:(+c.sale)/100,mk:+c.mk,max:+c.pmax,min:14,dbl:!!c.dbl,speed:+c.speed,start:isNaN(start)?Date.now()+6e5:start,gap,slots:c.gapU==='d'&&c.slots.length?c.slots.map(s=>({d:s.d,t:s.t})):[]};
       const code=await olNewCode();if(!code){toast('No se pudo generar el código. Reintenta');return}const ref={id:code,set:d=>db.doc('ol/'+code).set(d)},L={code,name:(c.name||'').trim()||'Liga online',host:CL.uid,hostName:CL.name||'Anfitrión',created:Date.now(),status:'lobby',max:+c.max,cfg};
       await ref.set(L);await db.doc('ol/'+ref.id+'/members/'+CL.uid).set({uid:CL.uid,name:CL.name||'',club,joined:Date.now()});olRemember(ref.id,true);closeSheet();OLS.m.set(ref.id,L);olOpen(ref.id,L);toast('Liga creada. Código '+olFmt(code))}
     else if(mode==='join'){await db.doc('ol/'+ONL.lid+'/members/'+CL.uid).set({uid:CL.uid,name:CL.name||'',club,joined:Date.now()});olRemember(ONL.lid,true);closeSheet();toast('Te has unido')}
@@ -5821,7 +5856,7 @@ function vOL(top){const o=ONL;if(!o)return null;const L=o.L;
   let body='';
   if(!live&&top.tab==='r')body=olSala();
   else if(top.tab==='r')body=olResumen();else if(top.tab==='p')body=olPlantilla();else if(top.tab==='m')body=olMercado(top);
-  else if(top.tab==='t')body=champHTML(c)+'<div style="margin-top:14px">'+tableHTML(c,table(c),0)+'</div>';
+  else if(top.tab==='t')body=olTabla(c);
   else if(top.tab==='j')body=compBody(c,{tab:'m',rk:top.rk});else if(top.tab==='s')body=scorersHTML([c],top);else if(top.tab==='a')body=olActividad();else body=olAjustes();
   return bar(L.name,pill)+tabsHTML(tabs,top.tab)+body}
 function olCodeCard(L,id){const c=olCodeOf(id,L);if(!c)return'';return'<div class="olcode"><div><small>Código de la liga</small><b>'+olFmt(c)+'</b></div><div class="olcb"><button class="btn sec sm" data-act="ol-copy">Copiar</button><button class="btn pri sm" data-act="ol-share">Compartir</button></div></div>'}
@@ -5870,12 +5905,13 @@ function olAjustes(){const o=ONL,L=o.L,host=olIsHost();
   +(olIsMember()?'<div class="act"><button class="btn sec" data-act="ol-club">Editar mi club</button></div>':'')
   +'<div class="set"><h3>Reglas</h3><div class="kv"><span>Presupuesto inicial</span><span>'+fmtM(L.cfg.budget)+'</span></div><div class="kv"><span>Ingreso por jornada</span><span>'+fmtM(L.cfg.inc)+'</span></div><div class="kv"><span>Victoria / empate / gol</span><span>'+L.cfg.bw+' / '+L.cfg.bd+' / '+L.cfg.bg+' M€</span></div><div class="kv"><span>Venta al banco</span><span>'+Math.round(L.cfg.sale*100)+'% del valor</span></div><div class="kv"><span>Plantilla</span><span>'+L.cfg.min+' a '+L.cfg.max+'</span></div></div>'
   +(host?'<div class="act"><button class="btn sec" data-act="ol-set">Ajustes del anfitrión</button><button class="btn danger" data-act="ol-del">Borrar liga</button></div>':'<p class="hint">Solo el anfitrión ('+esc(L.hostName||'')+') puede cambiar el nombre y los ajustes.</p>')}
-function openOlSet(){const L=ONL.L,lobby=L.status!=='live';OSET={name:L.name,sale:Math.round(L.cfg.sale*100),mk:L.cfg.mk,pmax:L.cfg.max,max:L.max};
+function openOlSet(){const L=ONL.L,lobby=L.status!=='live';OSET={name:L.name,sale:Math.round(L.cfg.sale*100),mk:L.cfg.mk,pmax:L.cfg.max,max:L.max,color:L.cfg.color||'#1d4ed8'};
   openSheet(sheetHead('Ajustes de la liga')+'<div class="field"><label for="osName">Nombre</label><input type="text" id="osName" data-os="name" value="'+esc(OSET.name)+'" maxlength="40"></div>'
   +'<div class="row2">'+fld('Venta al banco',selH(OSET,'sale','data-os',[50,70,85,100].map(x=>[x,x+'%'])))+fld('Mercado',selH(OSET,'mk','data-os',[24,36,60].map(x=>[x,x+' jugadores'])))+'</div>'
-  +'<div class="row2" style="margin-top:8px">'+fld('Máx. plantilla',selH(OSET,'pmax','data-os',[22,25,30].map(x=>[x,x])))+(lobby?fld('Managers (máx.)',selH(OSET,'max','data-os',[2,3,4,5,6,8,10,12].map(x=>[x,x]))):'')+'</div>'
+  +'<div class="row2" style="margin-top:8px">'+fld('Máx. plantilla',selH(OSET,'pmax','data-os',[22,25,30].map(x=>[x,x])))+(lobby?fld('Managers (máx.)',selH(OSET,'max','data-os',[2,3,4,5,6,8,10,12,16,20,24,28,32,36,40].map(x=>[x,x]))):'')+'</div>'
+  +fld('Color del torneo en la clasificación','<input type="color" data-os="color" value="'+OSET.color+'">')
   +'<div class="sbar"><button class="btn pri" data-act="os-save">Guardar</button></div>')}
-async function osSave(){const o=ONL,s=OSET;if(!s)return;try{await CL.db.doc('ol/'+o.lid).update({name:(s.name||'').trim()||o.L.name,max:+s.max,cfg:{sale:(+s.sale)/100,mk:+s.mk,max:+s.pmax}});closeSheet();toast('Guardado')}catch(e){toast('No se pudo guardar')}}
+async function osSave(){const o=ONL,s=OSET;if(!s)return;try{await CL.db.doc('ol/'+o.lid).update({name:(s.name||'').trim()||o.L.name,max:+s.max,cfg:Object.assign({},o.L.cfg,{sale:(+s.sale)/100,mk:+s.mk,max:+s.pmax,color:s.color})});closeSheet();toast('Guardado')}catch(e){toast('No se pudo guardar')}}
 function openOlPrice(pid){const inf=olInfo(pid,ONL.rep.wk);OLP={pid,v:Math.round(inf.val*1.1*10)/10};
   openSheet(sheetHead('Ofrecer a tus amigos')+'<p>'+esc(olPName(pid))+' · valor '+fmtM(inf.val)+'</p><div class="field"><label for="olPv">Precio (M€)</label><input type="number" id="olPv" data-ol="v" min="0" step="0.1" value="'+OLP.v+'"></div><div class="sbar"><button class="btn pri" data-act="ol-list">Poner en venta</button></div><p class="hint">Aparecerá en la pestaña "De amigos" del mercado. Puedes retirarlo cuando quieras.</p>')}
 async function olBuyPid(pid){const o=ONL,rep=o.rep,uid=CL.uid;if(!olIsMember()){toast('Únete a la liga para fichar');return}const inf=olInfo(pid,rep.wk);
@@ -10699,7 +10735,7 @@ close(){closeSheet()},
 'oc-next'(){if(!(OC.name||'').trim()){toast('Ponle nombre a la liga');return}openClub('create')},
 'cf-noimg'(){CF.img='';$('#cfPrev').innerHTML=crest(cfT(),72)},'cf-save'(){cfSave()},
 'ol-join'(){if(!olOkW())return;openClub('join')},'ol-club'(){openClub('edit')},
-'ol-start'(){olStartLeague()},'ol-set'(){openOlSet()},'os-save'(){osSave()},
+'ol-start'(){olStartLeague()},'ol-set'(){openOlSet()},'ol-season'(){olSeason()},'os-save'(){osSave()},
 'ol-del'(el){if(!el.dataset.sure){el.dataset.sure=1;toast('Toca otra vez para borrar la liga');return}const o=ONL,id=o.lid;CL.db.doc('ol/'+id).delete().then(()=>{olRemember(id,false);NAV.stack=[];render();toast('Liga borrada')}).catch(()=>toast('No se pudo borrar'))},
 'ol-mk'(el){curTop().mk=el.dataset.v;render()},'ol-pos'(el){curTop().pos=el.dataset.v;render()},'ol-lv'(el){curTop().lv=+el.dataset.v;render()},
 'ol-buy'(el){olBuyPid(el.dataset.id)},
@@ -10866,6 +10902,10 @@ document.addEventListener('change',e=>{const t=e.target;
 /* ===== ESTUDIO DE ESCUDOS: motor de dibujo (canvas 2D, sin dependencias) ===== */
 const CRX_W=500,CRX_H=560;
 const CRX_SH={
+  hexa:['Hexágono','M250 30L445 140V420L250 530 55 420V140Z'],
+  corona:['Coronado','M55 120L60 40 155 90 250 30 345 90 440 40 445 120V320C445 430 340 490 250 530C160 490 55 430 55 320Z'],
+  diam:['Diamante','M250 25L465 280 250 535 35 280Z'],
+  arco:['Arco','M60 525V220C60 110 145 35 250 35S440 110 440 220V525Z'],
   pennant:['Banderín','M62 40H438V338Q438 376 408 404L250 528 92 404Q62 376 62 338Z'],
   heater:['Clásico','M60 40H440V268C440 396 346 478 250 528C154 478 60 396 60 268Z'],
   iberic:['Ibérico','M60 40H440V330A190 190 0 0 1 60 330Z'],
@@ -10915,6 +10955,10 @@ const CRX_PT={
 
 /* ---------- emblemas (caja de -50 a 50; a = color principal, b = secundario/detalle) ---------- */
 const CRX_EM={
+  rayo:['Rayo',(P,a,b)=>{P.f('M8-50L-28 6H-4L-12 50 30-10H4L22-50Z',a)}],
+  trofeo:['Trofeo',(P,a,b)=>{P.l('M-24-32C-50-32-44 4-16 6M24-32C50-32 44 4 16 6',a,7);P.f('M-26-44H26C26-8 14 10 6 14V30H18V44H-18V30H-6V14C-14 10-26-8-26-44Z',a)}],
+  monte:['Montaña',(P,a,b)=>{P.f('M-50 34L-14-34 4-4 18-22 50 34Z',a);P.f('M-25-13L-14-34-3-16-10-9-16-17Z',b)}],
+  llama:['Llama',(P,a,b)=>{P.f('M4-50C8-24 36-14 34 16C32 40 16 50 0 50S-34 40-34 14C-34-4-22-14-16-26C-14-12-8-8-2-6C-12-24-6-40 4-50Z',a);P.f('M2 4C18 18 18 40 0 40S-16 20 2 4Z',b)}],
   ball:['Balón',(P,a,b)=>{
     P.c(0,0,45,a);
     P.raw(g=>{
@@ -13365,4 +13409,19 @@ async function take(){
 addEventListener('click',async function(e){var b=e.target.closest&&e.target.closest('[data-tx]');if(!b||busy||!ready())return;busy=true;
   try{await(b.dataset.tx==='make'?make():take())}catch(x){console.warn(x);toast('No se pudo completar. Inténtalo otra vez')}busy=false},true);
 })();</script>
+<style>
+.olcomp h3{margin:18px 0 8px;padding:8px 12px;border-radius:10px;background:var(--tc);color:#fff;text-shadow:0 1px 2px #0009}
+.olcomp table{border-top:4px solid var(--tc)}
+.crxov{background:radial-gradient(120% 60% at 50% 0,#24406b,#0d1526 70%);--fg:#f3f6fc;--muted:#a9b6cf;--surface:#172238;--surface2:#22304d;--line:#ffffff1c;color:var(--fg)}
+.crxov .crxpv{background:radial-gradient(closest-side,#ffffff30,transparent) center/100% 100%;border:0}
+.crxov .crxpv canvas{filter:drop-shadow(0 18px 18px #0009)}
+.crxov .crxtabs{background:#0b1220;gap:6px;border-radius:22px 22px 0 0}
+.crxov .crxbody{background:#101a2e;border-radius:26px 26px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.crxov .crxcell{background:linear-gradient(160deg,#22304d,#152036);border:1px solid var(--line);box-shadow:0 6px 14px #0005;padding:10px 8px}
+.crxov .crxcell[aria-pressed="true"]{border:2px solid #f5c542;box-shadow:0 0 0 3px #f5c54240}
+.crxov .crxc,.crxov .crxr{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-block:8px}
+.crxov input[type=range]{accent-color:#f5c542}
+.crxov .crxrow .btn.pri{background:#f5c542;color:#14100a}
+@media(min-width:860px){.crxov{display:grid;grid-template:auto 1fr auto/1fr 560px}.crxov .crxh{grid-column:1/-1}.crxov .crxpv{grid-area:2/1/4/2;height:auto}.crxov .crxpv canvas{height:min(70vh,620px)}.crxov .crxbody{grid-area:2/2}.crxov .crxtabs{grid-area:3/2}}
+</style>
 </body></html>
