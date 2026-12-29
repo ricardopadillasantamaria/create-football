@@ -1,4 +1,4 @@
-const C='cf-v12';
+const C='cf-v13';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','config.js','ver.html','manifest.webmanifest','icon-192.png','badge-96.png','favicon.png','icon-maskable.png','apple-touch-icon.png','icon-512.png'])))});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 // Primero internet (para recibir actualizaciones); sin conexión, la copia guardada
