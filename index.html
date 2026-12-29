@@ -13258,17 +13258,42 @@ function goals(m,ph){
   return'<div class="g">'+(l.length?'<div class="gl">'+side('h')+BALL+side('a')+'</div>':'<p class="n">Todavía no hay goles</p>')+'<button class="go">Ver partido</button></div>'}
 function place(el,p){var w=el.offsetWidth,h=el.offsetHeight,x=p.right===false?8:document.documentElement.clientWidth-w-8,y=p.y==null?innerHeight*.2:p.y;
   el.style.left=x+'px';el.style.top=Math.max(50,Math.min(y,innerHeight-h-80))+'px'}
+/* los bocadillos nunca se montan: cada uno va al hueco libre más cercano a donde estaba */
+function arrange(last){
+  var done=[],g=6,min=50,list=st.pins.filter(function(p){var el=els[p.id];return el&&!el.hidden&&!(drag&&drag.el===el)});
+  function rank(p){return p===last?2:p.open?0:1}
+  list.sort(function(a,b){return rank(a)-rank(b)});
+  list.forEach(function(p){
+    var el=els[p.id],w=el.offsetWidth,h=el.offsetHeight,x=parseFloat(el.style.left)||0,max=Math.max(min,innerHeight-h-8),
+      want=Math.max(min,Math.min(p.y==null?innerHeight*.2:p.y,innerHeight-h-80)),
+      near=done.filter(function(r){return x<r.x+r.w&&x+w>r.x}),c=[want];
+    near.forEach(function(r){c.push(r.y+r.h+g,r.y-h-g)});
+    c=c.filter(function(y){return y>=min&&y<=max&&near.every(function(r){return y+h+g<=r.y+.5||y>=r.y+r.h+g-.5})});
+    c.sort(function(a,b){return Math.abs(a-want)-Math.abs(b-want)});
+    var y=c.length?c[0]:want;el.style.top=y+'px';done.push({x:x,y:y,w:w,h:h});
+    if(p===last){p.y=y;keep()}})}
+/* la X de abajo: aparece al arrastrar y borra el bocadillo que se suelte encima */
+var bin=null;
+function binShow(v){
+  if(!bin){bin=document.createElement('div');bin.id='cfBin';bin.textContent='✕';
+    bin.style.cssText='position:fixed;left:50%;bottom:calc(32px + env(safe-area-inset-bottom));width:64px;height:64px;margin-left:-32px;border-radius:50%;display:none;align-items:center;justify-content:center;background:rgba(20,22,26,.92);color:#fff;font:700 26px/1 sans-serif;border:2px solid rgba(255,255,255,.35);z-index:2147482500;pointer-events:none;transition:transform .12s,background .12s';
+    document.body.appendChild(bin)}
+  bin.style.display=v?'flex':'none';if(!v)binOver(false)}
+function binOver(v){if(bin){bin.style.background=v?'#d92d3a':'rgba(20,22,26,.92)';bin.style.transform=v?'scale(1.25)':'none'}}
+function onBin(e){if(!bin)return false;var r=bin.getBoundingClientRect();return Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2))<70}
+function unpin(p){var el=els[p.id];if(el)el.remove();delete els[p.id];var i=st.pins.indexOf(p);if(i>=0)st.pins.splice(i,1);keep();arrange()}
+window.cfUnpin=function(id){var p=st.pins.find(function(x){return x.id===id});if(p)unpin(p)};
 function make(p){
   var el=document.createElement('div');el.className='cfPin';el.hidden=true;document.body.appendChild(el);
   el.addEventListener('pointerdown',function(e){if(e.target.closest('button,.g'))return;var r=el.getBoundingClientRect();drag={el:el,dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,moved:false};el.classList.remove('snap');el.setPointerCapture(e.pointerId)});
-  el.addEventListener('pointermove',function(e){if(!drag||drag.el!==el)return;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>8)drag.moved=true;if(drag.moved){el.style.left=(e.clientX-drag.dx)+'px';el.style.top=(e.clientY-drag.dy)+'px'}});
+  el.addEventListener('pointermove',function(e){if(!drag||drag.el!==el)return;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>8)drag.moved=true;if(drag.moved){el.style.left=(e.clientX-drag.dx)+'px';el.style.top=(e.clientY-drag.dy)+'px';binShow(true);binOver(onBin(e))}});
   function end(e){if(!drag||drag.el!==el)return;var d=drag;drag=null;
-    if(d.moved){var r=el.getBoundingClientRect();p.right=r.left+r.width/2>innerWidth/2;p.y=r.top;keep();el.classList.add('snap');place(el,p)}
+    var del=d.moved&&e.type==='pointerup'&&onBin(e);binShow(false);if(del){unpin(p);return}
+    if(d.moved){var r=el.getBoundingClientRect();p.right=r.left+r.width/2>innerWidth/2;p.y=r.top;keep();el.classList.add('snap');place(el,p);arrange(p)}
     else if(e.type==='pointerup'){p.open=!p.open;keep();paint()}}
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.addEventListener('click',function(e){e.stopPropagation();var bt=e.target.closest('button');if(!bt)return;
-    if(bt.className==='go'){p.open=false;keep();paint();var a=document.createElement('button');a.dataset.act='match';a.dataset.id=p.id;a.hidden=true;document.body.appendChild(a);a.click();a.remove();return}
-    el.remove();delete els[p.id];st.pins.splice(st.pins.indexOf(p),1);keep()});
+    if(bt.className==='go'){p.open=false;keep();paint();var a=document.createElement('button');a.dataset.act='match';a.dataset.id=p.id;a.hidden=true;document.body.appendChild(a);a.click();a.remove();return}});
   return el}
 function paint(){
   document.querySelectorAll('.cfpb[hidden]').forEach(function(b){if(soon(+b.dataset.start))b.hidden=false});
@@ -13278,11 +13303,12 @@ function paint(){
     var s=sc(m),ph=s.ph,t,mid;
     if(ph.st==='prog'){t='Hora de inicio';mid=hm(new Date(m.start))}
     else{t=ph.st==='live'?minText(ph):'Fin del partido';mid=s.h+' - '+s.a}
-    var html='<span class="t">'+t+'</span>'+crest(team(m.home),24)+'<span class="c"><b>'+mid+'</b></span>'+crest(team(m.away),24)+'<button aria-label="Quitar resultado fijado"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>'+(p.open?goals(m,ph):'');
+    var html='<span class="t">'+t+'</span>'+crest(team(m.home),24)+'<span class="c"><b>'+mid+'</b></span>'+crest(team(m.away),24)+''+(p.open?goals(m,ph):'');
     el.classList.toggle('open',!!p.open);el.style.zIndex=p.open?2147482001:2147482000;
     var was=el.hidden;el.hidden=false;
     if(html!==el.last){var old=el.querySelector('.g'),top=old?old.scrollTop:0;el.innerHTML=el.last=html;var g=el.querySelector('.g');if(g)g.scrollTop=top;was=true}
-    if(was&&!(drag&&drag.el===el))place(el,p)})}
+    if(was&&!(drag&&drag.el===el))place(el,p)});
+  arrange()}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-pin]');if(!b)return;e.preventDefault();e.stopPropagation();
   var id=b.dataset.pin;if(st.pins.some(function(p){return p.id===id}))toast('Ese partido ya está fijado');
   else if(st.pins.length>=MAX)toast('Puedes fijar hasta '+MAX+' partidos');

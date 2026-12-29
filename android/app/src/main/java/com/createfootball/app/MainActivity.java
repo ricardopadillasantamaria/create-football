@@ -139,12 +139,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Pulsa la X de la burbuja que la web tiene para ese partido. */
+    /** Quita también en la web el partido que se ha tirado a la X. */
     void unpin(String id) {
-        web.evaluateJavascript("(function(id){var p=(JSON.parse(localStorage.getItem('cf.pin'))||{}).pins||[];"
-            + "var i=p.findIndex(function(x){return x.id===id});var el=document.querySelectorAll('.cfPin')[i];"
-            + "if(el)el.querySelector('button[aria-label=\"Quitar resultado fijado\"]').click()})("
-            + JSONObject.quote(id) + ")", null);
+        web.evaluateJavascript("window.cfUnpin&&window.cfUnpin(" + JSONObject.quote(id) + ")", null);
     }
 
     void openMatch(String id) {

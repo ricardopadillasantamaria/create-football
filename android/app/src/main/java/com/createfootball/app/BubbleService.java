@@ -25,6 +25,8 @@ public class BubbleService extends Service {
         LinearLayout view;
         WindowManager.LayoutParams lp;
         boolean open;
+        int wantY;
+        boolean dragging;
         String last = "";
         JSONObject data;
     }
@@ -68,6 +70,7 @@ public class BubbleService extends Service {
     @Override public void onDestroy() {
         instance = null;
         handler.removeCallbacksAndMessages(null);
+        hideBin();
         for (Bubble b : bubbles.values()) wm.removeView(b.view);
         bubbles.clear();
         super.onDestroy();
@@ -95,6 +98,76 @@ public class BubbleService extends Service {
             Map.Entry<String, Bubble> e = it.next();
             if (!alive.contains(e.getKey())) { wm.removeView(e.getValue().view); it.remove(); }
         }
+        // Cuando Android ya ha medido las burbujas
+        handler.postDelayed(() -> { if (instance != null) arrange(null); }, 100);
+    }
+
+    /** La X de abajo: aparece al arrastrar y borra el bocadillo que se suelte encima. */
+    private TextView bin;
+
+    private void showBin() {
+        if (bin != null) return;
+        bin = text("✕", 26, Color.WHITE);
+        bin.setGravity(Gravity.CENTER);
+        bin.setPadding(0, 0, 0, 0);
+        overBin(false);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(dp(72), dp(72),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        p.y = dp(48);
+        wm.addView(bin, p);
+    }
+
+    private void overBin(boolean over) {
+        if (bin == null) return;
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(over ? 0xFFD92D3A : 0xEB14161A);
+        g.setStroke(dp(2), 0x59FFFFFF);
+        bin.setBackground(g);
+    }
+
+    private boolean onBin(MotionEvent e) {
+        if (bin == null || bin.getWidth() == 0) return false;
+        int[] at = new int[2];
+        bin.getLocationOnScreen(at);
+        return Math.hypot(e.getRawX() - at[0] - bin.getWidth() / 2f, e.getRawY() - at[1] - bin.getHeight() / 2f) < dp(70);
+    }
+
+    private void hideBin() {
+        if (bin != null) { wm.removeView(bin); bin = null; }
+    }
+
+    /** Los bocadillos nunca se montan: cada uno va al hueco libre más cercano a donde estaba. */
+    private void arrange(Bubble last) {
+        List<Bubble> list = new ArrayList<>();
+        for (Bubble b : bubbles.values())
+            if (!b.dragging && b.view.getVisibility() == View.VISIBLE && b.view.getHeight() > 0) list.add(b);
+        list.sort(Comparator.<Bubble>comparingInt(b -> b == last ? 2 : b.open ? 0 : 1).thenComparingInt(b -> b.wantY));
+        List<Rect> done = new ArrayList<>();
+        int gap = dp(6), min = dp(30), screen = getResources().getDisplayMetrics().heightPixels;
+        for (Bubble b : list) {
+            int w = b.view.getWidth(), h = b.view.getHeight(), x = b.lp.x;
+            int max = Math.max(min, screen - h - dp(48));
+            int want = Math.max(min, Math.min(b.wantY, max));
+            List<Integer> options = new ArrayList<>();
+            options.add(want);
+            for (Rect r : done) { options.add(r.bottom + gap); options.add(r.top - h - gap); }
+            int best = -1;
+            for (int y : options) {
+                if (y < min || y > max) continue;
+                boolean free = true;
+                for (Rect r : done)
+                    if (x < r.right && x + w > r.left && y < r.bottom + gap && y + h + gap > r.top) free = false;
+                if (free && (best < 0 || Math.abs(y - want) < Math.abs(best - want))) best = y;
+            }
+            if (best < 0) best = want;
+            done.add(new Rect(x, best, x + w, best + h));
+            if (b == last) b.wantY = best;
+            if (b.lp.y != best) { b.lp.y = best; wm.updateViewLayout(b.view, b.lp); }
+        }
     }
 
     private Bubble create(String id, int index) {
@@ -114,13 +187,14 @@ public class BubbleService extends Service {
         b.lp.gravity = Gravity.TOP | Gravity.START;
         b.lp.x = dp(8);
         b.lp.y = dp(120 + index * 62);
-        drag(b.view, b, () -> { b.open = !b.open; b.last = ""; draw(id, b); });
+        b.wantY = b.lp.y;
+        drag(id, b.view, b, () -> { b.open = !b.open; b.last = ""; draw(id, b); });
         wm.addView(b.view, b.lp);
         return b;
     }
 
     /** Arrastrar mueve y pega al borde; tocar sin mover ejecuta la acción. */
-    private void drag(View v, Bubble b, Runnable tap) {
+    private void drag(String id, View v, Bubble b, Runnable tap) {
         v.setOnTouchListener(new View.OnTouchListener() {
             float x, y; int sx, sy; boolean moved;
             @Override public boolean onTouch(View view, MotionEvent e) {
@@ -134,13 +208,27 @@ public class BubbleService extends Service {
                             b.lp.x = sx + (int) (e.getRawX() - x);
                             b.lp.y = sy + (int) (e.getRawY() - y);
                             wm.updateViewLayout(b.view, b.lp);
+                            b.dragging = true;
+                            showBin();
+                            overBin(onBin(e));
                         }
                         return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        b.dragging = false;
+                        hideBin();
+                        return true;
                     case MotionEvent.ACTION_UP:
-                        if (moved) {
+                        boolean delete = moved && onBin(e);
+                        b.dragging = false;
+                        hideBin();
+                        if (delete) {
+                            if (MainActivity.instance != null) MainActivity.instance.unpin(id);
+                        } else if (moved) {
                             int w = getResources().getDisplayMetrics().widthPixels;
                             b.lp.x = b.lp.x + b.view.getWidth() / 2 > w / 2 ? w - b.view.getWidth() - dp(8) : dp(8);
                             wm.updateViewLayout(b.view, b.lp);
+                            b.wantY = b.lp.y;
+                            b.view.post(() -> arrange(b));
                         } else tap.run();
                         return true;
                 }
@@ -197,10 +285,6 @@ public class BubbleService extends Service {
         score.setTypeface(Typeface.DEFAULT_BOLD);
         row.addView(score);
         row.addView(crest(d.optJSONObject("away")));
-        TextView close = text("✕", 15, 0xFFAAB2BD);
-        close.setPadding(dp(10), dp(4), dp(2), dp(4));
-        close.setOnClickListener(v -> { if (MainActivity.instance != null) MainActivity.instance.unpin(id); });
-        row.addView(close);
         b.view.addView(row);
         if (!b.open) return;
 
