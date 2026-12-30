@@ -5807,11 +5807,13 @@ function olFoundCard(){const f=OLS.found;if(!f)return'';
   const L=f.L,inLeague=f.mine||(L.mem&&L.mem.includes(CL.uid)),full=L.status!=='live'&&f.n>=L.max,started=L.status==='live'&&!inLeague;
   return'<div class="olfound"><div class="chead"><span class="tile" style="--h:'+olHue(f.id)+'">'+esc((L.name||'L').trim().slice(0,2).toUpperCase())+'</span><span class="ct"><b>'+esc(L.name)+'</b><small>Anfitrión: '+esc(L.hostName||'?')+' · '+f.n+'/'+L.max+' managers · '+olStatus(L)+'</small></span></div>'
   +'<button class="btn pri" data-act="ol-enter"'+(started||full?' disabled':'')+'>'+(inLeague?'Abrir liga':started?'Ya ha empezado':full?'Sala llena':'Entrar en la liga')+'</button></div>'}
-function vOnline(){
+let vOnlineExtra=()=>'';
+function vOnline(){return vOnlineBase()+vOnlineExtra()}
+function vOnlineBase(){
   const hero='<div class="olhero"><span class="ohk">ONLINE</span><h1>Liga con amigos</h1><p>Cada manager lleva un club con jugadores distintos, ficha, vende y compite por la liga.</p>';
   if(!CL.db)return hero+'</div><div class="empty" style="margin-top:12px"><h2>Necesitas tu cuenta</h2><p class="hint">Las ligas online se guardan en la nube. Abre la página desde claude.ai con tu sesión iniciada.</p></div>';
   const ls=[...OLS.m.entries()].filter(([id])=>OLS.my.has(id)).sort((a,b)=>(b[1].created||0)-(a[1].created||0));
-  let h=hero+'<label class="ohl" for="olCode">¿Tienes un código?</label><div class="ocode"><input id="olCode" data-ui="olcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="ABC-123" value="'+esc(OLS.code)+'"><button class="btn pri" data-act="ol-find">Buscar</button></div>'+olFoundCard()+'</div>';
+  let h=hero+'<label class="ohl" for="olCode">Unirse a una liga con código</label><div class="ocode"><input id="olCode" data-ui="olcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="ABC-123" value="'+esc(OLS.code)+'"><button class="btn pri" data-act="ol-find">Buscar</button></div>'+olFoundCard()+'</div>';
   h+='<div class="act" style="margin:14px 0 0"><button class="btn sec" data-act="ol-new">'+ic('plus',18)+'Crear una liga nueva</button></div>';
   h+='<h3 class="lh3">Mis ligas</h3>';
   h+=ls.length?'<div class="stack">'+ls.map(([id,L])=>{const n=L.mem?L.mem.length:null,code=olCodeOf(id,L),mine=L.host===CL.uid;
@@ -12019,13 +12021,17 @@ function block(c,title){
   const ms=S.matches.filter(m=>m.cid===c.id).sort((a,b)=>a.start-b.start).map(m=>{
     const st=phase(m).st,s=st==='prog'?{}:sc(m);
     return[m.start,nm(m.home),nm(m.away),s.h==null?null:s.h,s.a==null?null:s.a,st==='live'?1:0]});
-  return{t:title,tables,ms}}
+  const all=S.matches.filter(m=>m.cid===c.id).sort((a,b)=>a.start-b.start),ids=groups.map(([n,i])=>table(c,i).map(r=>r.id));
+  const zn=ids.map(l=>l.map((x,i)=>c.type==='liga'&&!c.groups?zoneOf(c,i,l.length)||'':''));
+  return{t:title,tables,ms,ids,zn,mids:all.map(m=>[m.home,m.away]),rd:all.map(m=>m.round==null?null:m.round)}}
 function snap(k,id){
   let name,cs=[];
   if(k==='comp'){const c=comp(id);if(!c)return null;name=c.name;cs=[[c,c.name]]}
   else if(k==='sys'){const s=sysOf(id);if(!s)return null;const se=s.seasons[s.seasons.length-1];name=s.name+' · '+se.label;cs=se.cids.map((x,i)=>[comp(x),s.divs[i]?s.divs[i].name:s.name])}
   else{const t=contOf(id);if(!t||!t.eds.length)return null;const ed=t.eds[t.eds.length-1];name=t.name+' · '+ed.label;cs=Object.values(ed.cids).map(x=>{const c=comp(x);return[c,c&&c.name]})}
-  return{name,blocks:cs.filter(x=>x[0]).map(x=>block(x[0],x[1]))}}
+  const blocks=cs.filter(x=>x[0]).map(x=>block(x[0],x[1])),tm={};let size=0;
+  blocks.forEach(b=>b.ids.flat().concat(b.mids.flat()).forEach(x=>{const t=team(x);if(!t||tm[x])return;const o=tm[x]={s:t.short,c1:t.c1,c2:t.c2,k:t.kind,i:t.iso};if(t.img&&size+t.img.length<500000){o.img=t.img;size+=t.img.length}}));
+  return{name,blocks,tm}}
 async function pack(o){
   const z=new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'));
   const b=new Uint8Array(await new Response(z).arrayBuffer());let t='';for(const x of b)t+=String.fromCharCode(x);
@@ -12038,28 +12044,138 @@ async function publish(k,id){
   if(!e||e.id.length!==6){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c;
     for(let i=0;i<8&&!c;i++){const x=Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>A[n%A.length]).join('');if(!(await firebase.firestore().doc('share/'+x).get()).exists)c=x}
     if(!c)throw new Error('sin codigo libre');e={id:c}}
-  if(e.d!==d){await firebase.firestore().doc('share/'+e.id).set({owner:uid,d,ts:Date.now()});e.d=d;all[key]=e;keep(all)}
+  if(e.d!==d){await firebase.firestore().doc('share/'+e.id).set({owner:uid,d,name:o.name,ts:Date.now()},{merge:true});e.d=d;all[key]=e;keep(all);setTimeout(()=>window.cfLinks&&window.cfLinks(),0)}
   return e.id}
 function codeBox(code,url){
   const f=code.slice(0,3)+'-'+code.slice(3),bg=document.createElement('div');
   bg.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px';
-  bg.innerHTML='<div style="background:var(--surface);color:var(--fg);border-radius:20px;padding:20px;width:100%;max-width:320px;text-align:center"><p>Código del torneo</p><p style="font-size:38px;font-weight:700;letter-spacing:3px;margin:12px 0;user-select:all">'+f+'</p><button class="btn pri" data-c="code">Copiar código</button> <button class="btn sec" data-c="link">Copiar enlace</button><p class="hint">Se escribe en Torneos → Ver con código. Solo pueden ver los resultados.</p><button class="btn ghost" data-c="x">Cerrar</button></div>';
+  bg.innerHTML='<div style="background:var(--surface);color:var(--fg);border-radius:20px;padding:20px;width:100%;max-width:320px;text-align:center"><p>Código del torneo</p><p style="font-size:38px;font-weight:700;letter-spacing:3px;margin:12px 0;user-select:all">'+f+'</p><button class="btn pri" data-c="code">Copiar código</button> <button class="btn sec" data-c="link">Copiar enlace</button><p class="hint">Se escribe en Online → Visitar ligas. Solo pueden ver los resultados.</p><button class="btn ghost" data-c="x">Cerrar</button></div>';
   bg.onclick=async e=>{const c=e.target.dataset.c;if(c==='x'||e.target===bg)return bg.remove();if(!c)return;
     try{await navigator.clipboard.writeText(c==='code'?f:url);toast('Copiado')}catch(x){toast('No se pudo copiar')}};
   document.body.appendChild(bg)}
 async function share(k,id){
   try{
-    const u=new URL('ver.html',location.href);let note;
-    if(live()){const sid=await publish(k,id);if(!sid)return toast('Todavía no hay nada que compartir');u.search='?id='+sid;return codeBox(sid,u.href)}
-    else{const o=snap(k,id);if(!o)return toast('Todavía no hay nada que compartir');u.hash='d='+await pack(o);note='Para tener código entra con Google. Enlace copiado.'}
+    const u=new URL('./',location.href);let note;
+    if(live()){const sid=await publish(k,id);if(!sid)return toast('Todavía no hay nada que compartir');u.search='?ver='+sid;return codeBox(sid,u.href)}
+    else{const o=snap(k,id);if(!o)return toast('Todavía no hay nada que compartir');u.hash='vd='+await pack(o);note='Para tener código entra con Google. Enlace copiado.'}
     if(navigator.share){try{await navigator.share({title:'Create Football',url:u.href});return}catch(e){if(e.name==='AbortError')return}}
     try{await navigator.clipboard.writeText(u.href);toast(note)}catch(e){prompt('Copia este enlace:',u.href)}
   }catch(e){console.warn(e);toast('No se pudo compartir')}}
-document.addEventListener('click',ev=>{if(ev.target.closest('[data-vercode]')){location.href='ver.html';return}
+document.addEventListener('click',ev=>{if(ev.target.closest('[data-vercode]')){NAV.tab='online';NAV.stack=[];render();return}
   const b=ev.target.closest('[data-share]');if(b){ev.stopPropagation();share(b.dataset.share,b.dataset.id)}},true);
 /* los enlaces en directo se actualizan mientras el dueño tiene el juego abierto */
 setInterval(()=>{if(!live()||ONL)return;const uid=firebase.auth().currentUser.uid;
   for(const key in list()){const[u,k,id]=key.split('|');if(u===uid)publish(k,id).catch(()=>{})}},30000);
+/* Vista compartida con el aspecto del juego, «Seguir» y «Visitar ligas» */
+const FK='cf.follow';
+const followsAll=()=>{try{return JSON.parse(localStorage.getItem(FK))||[]}catch(e){return[]}};
+const follows=()=>followsAll().filter(f=>!f.del);
+const setFollows=a=>{try{localStorage.setItem(FK,JSON.stringify(a))}catch(e){toast('No se pudo guardar')}};
+const okImg=s=>typeof s==='string'&&/^(data:image\/[\w.+-]+;base64,[A-Za-z0-9+\/=]+|https:\/\/[^"'<>\s]+)$/.test(s);
+const okCol=s=>/^#[0-9a-f]{3,8}$/i.test(s)?s:'#555555';
+let V=null;
+/* Los datos vienen de otra persona: se comprueban antes de pintarlos */
+function vTeam(id,name){const t=id!=null&&V.o.tm&&V.o.tm[id];
+  if(!t)return S.teams.find(x=>x.name===name)||{name:String(name),c1:'#555555',c2:'#888888'};
+  return{name:String(name),short:String(t.s||''),c1:okCol(t.c1),c2:okCol(t.c2),kind:t.k==='nat'?'nat':'',iso:/^[\w-]{2,8}$/.test(t.i)?t.i:'',img:okImg(t.img)?t.img:''}}
+const vName=(id,n)=>'<div class="rowt" style="min-width:0">'+crest(vTeam(id,n),24)+'<span class="tlink">'+esc(n)+'</span></div>';
+function vTables(b){return b.tables.map(([n,rows],j)=>'<h3 class="lh3">'+esc(n)+'</h3><div class="tbl grp"><table><thead><tr><th class="c1">Club</th><th>PJ</th><th>V</th><th>E</th><th>D</th><th class="pts">Pts</th><th>GF</th><th>GC</th><th>DG</th></tr></thead><tbody>'
+  +rows.map((r,i)=>{const id=b.ids&&b.ids[j]?b.ids[j][i]:null,z=b.zn&&b.zn[j]?String(b.zn[j][i]||''):'';
+    return'<tr><td class="c1"><div class="rowt">'+(/^z-[\w-]+$/.test(z)?'<span class="q '+z+'"></span>':'')+'<span class="pn">'+(i+1)+'</span>'+crest(vTeam(id,r[0]),24)+'<span class="tlink">'+esc(r[0])+'</span></div></td>'
+    +[1,2,3,4].map(k=>'<td>'+Number(r[k])+'</td>').join('')+'<td class="pts">'+Number(r[7])+'</td><td>'+Number(r[5])+'</td><td>'+Number(r[6])+'</td><td>'+(r[5]-r[6])+'</td></tr>'}).join('')+'</tbody></table></div>').join('')}
+function vMatches(b,bi){
+  const keys=b.ms.map((m,i)=>b.rd&&b.rd[i]!=null?String(typeof b.rd[i]==='number'?'Jornada '+b.rd[i]:b.rd[i]):dayLabel(m[0])),all=[...new Set(keys)];
+  if(!all.length)return'<p class="hint">Sin partidos.</p>';
+  const next=b.ms.findIndex(m=>m[3]==null||m[5]),cur=all.includes(V.round[bi])?V.round[bi]:keys[next<0?keys.length-1:next];
+  return'<div class="chips">'+all.map(k=>'<button class="chip" aria-pressed="'+(k===cur)+'" data-fw="round" data-b="'+bi+'" data-k="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div>'
+  +b.ms.map((m,i)=>{if(keys[i]!==cur)return'';const ids=b.mids&&b.mids[i]||[],d=new Date(m[0]);
+    return'<div style="display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:18px;padding:12px 14px;margin-top:8px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">'+vName(ids[0],m[1])+vName(ids[1],m[2])+'</div>'
+    +(m[3]==null?'<small class="hint" style="text-align:right">'+esc(dayLabel(m[0]))+'<br>'+hm(d)+'</small>':'<b style="display:flex;flex-direction:column;gap:8px;text-align:right;font-size:18px'+(m[5]?';color:var(--accent)':'')+'"><span>'+Number(m[3])+'</span><span>'+Number(m[4])+'</span></b>')+'</div>'}).join('')}
+const isFollowed=()=>follows().some(f=>f.key===V.key);
+function vPaint(){if(!V)return;const y=V.el.scrollTop,o=V.o;
+  let h='<div style="max-width:760px;margin:0 auto;padding:16px 14px 40px"><div style="display:flex;gap:10px;justify-content:space-between"><button class="btn ghost sm" data-fw="close">← Volver</button>'
+  +(o?'<button class="btn '+(isFollowed()?'sec':'pri')+' sm" data-fw="follow">'+(isFollowed()?'✓ Siguiendo':'+ Seguir')+'</button>':'')+'</div>';
+  if(!o)h+='<p class="hint" style="margin-top:30px;text-align:center">'+esc(V.msg)+'</p>';
+  else h+='<h1 class="pagetitle">'+esc(o.name)+'</h1><p class="hint">Solo lectura'+(V.ts?' · actualizado '+esc(new Date(V.ts).toLocaleString('es-ES')):'')+'</p>'
+    +'<div class="chips">'+[['t','Clasificación'],['m','Partidos']].map(x=>'<button class="chip" aria-pressed="'+(V.tab===x[0])+'" data-fw="tab" data-k="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'
+    +o.blocks.map((b,i)=>(o.blocks.length>1?'<h2 style="margin-top:18px;color:var(--accent)">'+esc(b.t)+'</h2>':'')+(V.tab==='t'?(b.tables.length?vTables(b):'<p class="hint">Es una eliminatoria: mira los partidos.</p>'):vMatches(b,i))).join('');
+  V.el.innerHTML=h+'</div>';V.el.scrollTop=y}
+function vClose(){if(!V)return;if(V.off)V.off();V.el.remove();V=null;if(NAV.tab==='online'&&!NAV.stack.length)render()}
+/* key: «c:CÓDIGO» (en directo) o «d:datos» (enlace sin cuenta) */
+async function vOpen(key){vClose();
+  const el=document.createElement('div');el.style.cssText='position:fixed;inset:0;z-index:9000;overflow:auto;background:var(--bg);color:var(--fg);padding-top:env(safe-area-inset-top,0px)';
+  const me=V={key,el,o:null,msg:'Cargando…',tab:'t',round:{}};document.body.appendChild(el);vPaint();
+  const fail=t=>{if(V===me){me.msg=t;me.o=null;vPaint()}};
+  const got=(d,ts)=>{if(V!==me)return;try{const o=JSON.parse(d);if(!Array.isArray(o.blocks))throw 0;me.o=o;me.ts=ts;vPaint();
+    const a=followsAll(),f=a.find(x=>x.key===key);if(f&&f.name!==o.name){f.name=o.name;setFollows(a)}}catch(e){console.warn(e);fail('No se pudo leer este torneo.')}};
+  try{if(key.startsWith('d:'))got(await gunz(key.slice(2).replace(/-/g,'+').replace(/_/g,'/'),1));
+    else{if(!FIREBASE_CONFIG)throw 0;const f=await fbLoad();if(V!==me)return;
+      me.off=f.firestore().doc('share/'+key.slice(2)).onSnapshot(s=>{if(!s.exists)return fail('No hay ningún torneo con ese código.');const x=s.data();got(x.d,x.ts)},e=>{console.warn(e);fail('No se pudo cargar. Revisa la conexión.')})}}
+  catch(e){console.warn(e);fail('No se pudo cargar el torneo.')}}
+/* Publicar mis torneos y ver los de los demás */
+let PUB=null,pubMsg='',busyPub=false;
+function myTours(){const used=new Set();S.systems.forEach(x=>x.seasons.forEach(y=>y.cids.forEach(c=>used.add(c))));S.conts.forEach(x=>x.eds.forEach(y=>Object.values(y.cids).forEach(c=>used.add(c))));
+  return[...S.systems.map(x=>['sys',x.id,x.name]),...S.conts.filter(x=>x.eds.length).map(x=>['cont',x.id,x.name]),...S.comps.filter(x=>!used.has(x.id)).map(x=>['comp',x.id,x.name])]}
+function pubHTML(){
+  let h='<h3 class="lh3">Publicar mis ligas</h3>';
+  if(!live()||!CL.uid)h+='<p class="hint">Entra con Google para publicar tus ligas.</p>';
+  else{const all=list(),row=(k,id,name,e)=>'<div class="olc"><span class="ct" style="flex:1"><b>'+esc(name)+'</b><small style="display:block">'+(e&&e.pub?'Pública · la puede ver cualquiera':'Privada')+'</small></span><button class="btn '+(e&&e.pub?'sec':'pri')+' sm" data-fw="pub" data-k="'+k+'" data-id="'+esc(id)+'">'+(e&&e.pub?'Quitar':'Publicar')+'</button></div>';
+    const tours=myTours(),seen=new Set(tours.map(([k,id])=>CL.uid+'|'+k+'|'+id));
+    h+='<div class="stack">'+tours.map(([k,id,n])=>row(k,id,n,all[CL.uid+'|'+k+'|'+id])).join('')
+      +Object.entries(all).filter(([key,e])=>e.pub&&key.startsWith(CL.uid+'|')&&!seen.has(key)).map(([key,e])=>{const[,k,id]=key.split('|');return row(k,id,'Torneo que ya no tienes',e)}).join('')+'</div>'}
+  h+='<h3 class="lh3">Ligas públicas</h3><button class="btn sec" style="width:100%" data-fw="browse">'+(PUB?'Actualizar':'Ver ligas públicas')+'</button>';
+  if(pubMsg)h+='<p class="hint">'+esc(pubMsg)+'</p>';
+  if(PUB&&PUB.length)h+='<div class="stack" style="margin-top:10px">'+PUB.map(x=>'<button class="olc" data-fw="mine" data-c="'+esc(x.id)+'"><span class="ct" style="flex:1"><b>'+esc(x.name)+'</b><small style="display:block">Actualizada el '+esc(new Date(x.ts).toLocaleDateString('es-ES'))+'</small></span><span class="chev">›</span></button>').join('')+'</div>';
+  return h}
+const repaint=()=>{if(NAV.tab==='online'&&!NAV.stack.length&&!V)render(),NAV.tab==='online'&&vPubRefresh()};
+function vPubRefresh(){const x=document.getElementById('fwBox');if(x)x.innerHTML=followHTML()}
+async function togglePub(k,id){
+  if(busyPub||!live())return;busyPub=true;
+  try{const key=CL.uid+'|'+k+'|'+id,on=!(list()[key]||{}).pub;
+    if(on&&!(await publish(k,id))){toast('Todavía no hay nada que publicar');busyPub=false;return}
+    const all=list(),e=all[key];await firebase.firestore().doc('share/'+e.id).set({owner:CL.uid,pub:on},{merge:true});
+    e.pub=on;e.pt=Date.now();keep(all);PUB=null;pubMsg='';toast(on?'Liga publicada':'Ya no es pública');syncLinks()}
+  catch(e){console.warn(e);toast('No se pudo cambiar. Revisa los permisos de Firebase')}
+  busyPub=false;repaint()}
+async function browsePub(){pubMsg='Cargando…';repaint();
+  try{if(!FIREBASE_CONFIG)throw 0;const f=await fbLoad(),q=await f.firestore().collection('share').where('pub','==',true).limit(30).get();
+    PUB=q.docs.map(d=>Object.assign({id:d.id},d.data())).map(x=>({id:x.id,name:String(x.name||'Liga'),ts:+x.ts||0})).sort((a,b)=>b.ts-a.ts);pubMsg=PUB.length?'':'Todavía no hay ninguna liga publicada.'}
+  catch(e){console.warn(e);PUB=null;pubMsg=e&&e.code==='permission-denied'?'Firebase no permite ver la lista: hay que cambiar las reglas.':'No se pudo cargar la lista.'}
+  repaint()}
+function followHTML(){const a=follows();
+  return pubHTML()+'<h3 class="lh3">Visitar ligas</h3><div class="ocode"><input id="fwCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="Código para ver"><button class="btn sec" data-fw="code">Ver</button></div>'
+  +(a.length?'<div class="stack" style="margin-top:10px">'+a.map((f,i)=>'<button class="olc" data-fw="open" data-i="'+i+'"><span class="ct" style="flex:1"><b>'+esc(f.name||'Liga')+'</b><small style="display:block">'+(f.key[0]==='c'?'En directo · '+esc(f.key.slice(2)):'Copia del día en que la seguiste')+'</small></span><span class="chev">›</span></button>').join('')+'</div>'
+  :'<p class="hint">Abre un enlace compartido y pulsa Seguir para tenerla aquí.</p>')}
+vOnlineExtra=()=>'<div id="fwBox">'+followHTML()+'</div>';
+/* Seguidas y compartidas se guardan también en la cuenta */
+let linking=false,again=false;
+async function syncLinks(){
+  if(!CL.db||!CL.uid||CL.ro)return;if(linking){again=true;return}linking=true;
+  try{const ref=CL.db.doc(cbase()+'links'),snp=await ref.get(),cloud=snp.exists?snp.data():{},before=JSON.stringify([follows(),Object.keys(list())]);
+    const m=new Map();for(const f of (cloud.follow||[]).concat(followsAll())){const o=m.get(f.key);if(!o||(f.ts||0)>=(o.ts||0))m.set(f.key,f)}
+    const fl=[...m.values()].sort((a,b)=>(b.ts||0)-(a.ts||0)),sh=list();
+    for(const k in cloud.shares||{})if(k.startsWith(CL.uid+'|')){const[id,pub,pt]=[].concat(cloud.shares[k]);if(!sh[k])sh[k]={id,pub:!!pub,pt:pt||0};else if((pt||0)>(sh[k].pt||0)){sh[k].pub=!!pub;sh[k].pt=pt}}
+    setFollows(fl);keep(sh);
+    const out={follow:[],shares:{}};let size=0;
+    for(const f of fl){size+=f.key.length+100;if(size<800000)out.follow.push(f)}
+    for(const k in sh)if(k.startsWith(CL.uid+'|'))out.shares[k]=[sh[k].id,!!sh[k].pub,sh[k].pt||0];
+    if(JSON.stringify(out)!==JSON.stringify({follow:cloud.follow||[],shares:cloud.shares||{}}))await ref.set(out);
+    if(before!==JSON.stringify([follows(),Object.keys(sh)])&&NAV.tab==='online'&&!NAV.stack.length&&!V)render()
+  }catch(e){console.warn('links',e)}
+  linking=false;if(again){again=false;syncLinks()}}
+setTimeout(syncLinks,5000);setInterval(syncLinks,60000);window.cfLinks=syncLinks;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fw]');if(!b)return;e.stopPropagation();const k=b.dataset.fw;
+  if(k==='close')vClose();else if(k==='tab'){V.tab=b.dataset.k;vPaint()}else if(k==='round'){V.round[b.dataset.b]=b.dataset.k;vPaint()}
+  else if(k==='follow'){const a=followsAll(),i=a.findIndex(f=>f.key===V.key),on=i<0||a[i].del;if(i>=0)a.splice(i,1);a.unshift({key:V.key,name:V.o.name,ts:Date.now(),del:!on});setFollows(a);if(on)toast('La tienes en Online → Visitar ligas');vPaint();syncLinks()}
+  else if(k==='open'){const f=follows()[+b.dataset.i];if(f)vOpen(f.key)}
+  else if(k==='mine')vOpen('c:'+b.dataset.c);
+  else if(k==='pub')togglePub(b.dataset.k,b.dataset.id);
+  else if(k==='browse')browsePub();
+  else if(k==='code'){const c=($('#fwCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6)return toast('El código tiene 6 caracteres');vOpen('c:'+c)}},true);
+setTimeout(()=>{const q=new URLSearchParams(location.search),id=q.get('ver'),hs=location.hash,d=hs.startsWith('#vd=')?hs.slice(4):null;
+  if(q.get('tab')==='online'){NAV.tab='online';render()}
+  if(id||d)vOpen(id?'c:'+id.toUpperCase().replace(/[^A-Z0-9]/g,''):'d:'+d);
+  if(id||d||q.get('tab'))history.replaceState(history.state,'',location.pathname)},600);
 window.cfSnap=snap;window.cfPack=pack;
 })();
 /* puente para los scripts añadidos al final (escudos, resultado fijado, transferir cuenta) */

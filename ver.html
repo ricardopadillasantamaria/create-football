@@ -1,27 +1,7 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="favicon.png"><title>Resultados · Create Football</title>
-<style>body{margin:0 auto;max-width:560px;padding:16px;background:#0f1317;color:#e9ecef;font:14px system-ui,sans-serif}h2{color:#3ddc84;margin-top:28px}
-.x{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid #2b333d;text-align:center}td:nth-child(2),th:nth-child(2){text-align:left}
-.m{display:grid;grid-template-columns:1fr 60px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid #2b333d}.m b{text-align:center}.m span:first-child{text-align:right}.live{color:#ff5a5a}small{color:#97a1ac}</style></head>
-<body><p><a href="./" style="color:#3ddc84">← Volver al juego</a></p><div id="app">Cargando…</div><script src="config.js"></script><script>
-const app=document.getElementById('app');
-const h=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function draw(o,note){let x='<h1>'+h(o.name)+'</h1><small>Solo lectura · '+h(note)+'</small>';
-  for(const b of o.blocks){x+='<h2>'+h(b.t)+'</h2>';
-    for(const[n,rows]of b.tables)x+='<h3>'+h(n)+'</h3><div class="x"><table><tr>'+['#','Equipo','PJ','G','E','P','GF','GC','Pts'].map(c=>'<th>'+c+'</th>').join('')+'</tr>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td>'+r.map(c=>'<td>'+h(c)+'</td>').join('')+'</tr>').join('')+'</table></div>';
-    let day='';x+='<h3>Partidos</h3>';
-    for(const[t,a,c,gh,ga,lv]of b.ms){const d=new Date(t).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});if(d!==day){day=d;x+='<p><small>'+h(d)+'</small></p>'}
-      x+='<div class="m"><span>'+h(a)+'</span><b class="'+(lv?'live':'')+'">'+(gh==null?new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):h(gh)+' - '+h(ga))+'</b><span>'+h(c)+'</span></div>'}}
-  app.innerHTML=x}
-const fail=()=>app.textContent='No se pudo abrir este enlace.';
-async function unpack(t){const s=atob(t.replace(/-/g,'+').replace(/_/g,'/')),b=Uint8Array.from(s,c=>c.charCodeAt(0));
-  return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
-const load=n=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-'+n+'-compat.js';e.onload=ok;e.onerror=ko;document.head.appendChild(e)});
-function ask(){app.innerHTML='<h1>Ver torneo</h1><p>Escribe el código de 6 letras y números.</p><form><input id="c" maxlength="7" autocomplete="off" placeholder="ABC-123" style="font-size:28px;width:100%;box-sizing:border-box;text-align:center;text-transform:uppercase;padding:10px"><p><button style="width:100%;padding:12px;background:#3ddc84;border:0;border-radius:10px;font-weight:700">Ver resultados</button></p></form>';
-  app.querySelector('form').onsubmit=e=>{e.preventDefault();const c=app.querySelector('#c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length===6)location.href='ver.html?id='+c}}
-(async()=>{const id=new URLSearchParams(location.search).get('id');
-  if(!id&&!location.hash)return ask();
-  if(id&&!window.CF_FIREBASE){app.textContent='Los códigos necesitan que esta web tenga Firebase configurado.';return}
-  if(!id)return draw(await unpack(location.hash.slice(3)),'resultados en el momento de compartir');
-  await load('app');await load('firestore');firebase.initializeApp(window.CF_FIREBASE);
-  firebase.firestore().doc('share/'+id).onSnapshot(s=>{if(!s.exists)return fail();draw(JSON.parse(s.data().d),'actualizado '+new Date(s.data().ts).toLocaleString('es-ES'))},fail)})().catch(fail);
-</script></body></html>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create Football</title>
+<body style="background:#0f1317">
+<script>
+// Los enlaces antiguos abren la vista nueva dentro del juego
+var id=new URLSearchParams(location.search).get('id'),h=location.hash;
+location.replace(id?'./?ver='+encodeURIComponent(id):h.indexOf('#d=')===0?'./#vd='+h.slice(3):'./?tab=online');
+</script>
